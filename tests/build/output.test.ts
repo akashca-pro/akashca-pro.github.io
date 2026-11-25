@@ -1,11 +1,77 @@
-// Runs against the production build in dist/. Run `npm run build` first.
+// Acceptance tests for the production build in dist/. Run `npm run build` first.
+//
+// No test names a particular post. What to expect is worked out from the posts in
+// src/content/blog, so adding, editing or deleting a post never breaks a test.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import config from '../../astro.config.mjs';
+import { formatDate } from '../../src/lib/format';
+import { adjacentPosts, chunk, collectTags, isPublished, sortPosts } from '../../src/lib/posts';
+import { site } from '../../src/site.config';
 
-const dist = join(process.cwd(), 'dist');
+const root = process.cwd();
+const dist = join(root, 'dist');
+const blogDir = join(root, 'src', 'content', 'blog');
+const origin = String(config.site).replace(/\/$/, '');
+
 const exists = (path: string) => existsSync(join(dist, path));
 const read = (path: string) => readFileSync(join(dist, path), 'utf8');
+
+interface SourcePost {
+  id: string;
+  data: { pubDate: Date; draft: boolean; tags: string[] };
+  hasCover: boolean;
+  hasCode: boolean;
+}
+
+const unquote = (value: string) => value.trim().replace(/^['"]|['"]$/g, '');
+
+/** Reads the frontmatter fields the tests need. Tags may be `[a, b]` or a dashed list. */
+function readSourcePosts(): SourcePost[] {
+  return readdirSync(blogDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(blogDir, entry.name, 'index.md')))
+    .map((entry) => {
+      const text = readFileSync(join(blogDir, entry.name, 'index.md'), 'utf8').replace(/\r\n/g, '\n');
+      const end = text.indexOf('\n---', 3);
+      const frontmatter = text.slice(0, end);
+      const body = text.slice(end + 4);
+      const field = (name: string) =>
+        unquote(new RegExp(`^${name}:[ \\t]*(.*)$`, 'm').exec(frontmatter)?.[1] ?? '');
+      const dashed = /^tags:[ \t]*\n((?:[ \t]*-[ \t]*.+\n?)+)/m.exec(frontmatter)?.[1];
+      const tags = dashed
+        ? dashed.split('\n').map((line) => line.replace(/^[ \t]*-/, ''))
+        : field('tags').replace(/^\[|\]$/g, '').split(',');
+      return {
+        id: entry.name,
+        data: {
+          pubDate: new Date(field('pubDate')),
+          draft: field('draft') === 'true',
+          tags: tags.map(unquote).filter(Boolean),
+        },
+        hasCover: field('cover') !== '',
+        hasCode: /^```/m.test(body),
+      };
+    });
+}
+
+const sourcePosts = readSourcePosts();
+const published = sortPosts(sourcePosts.filter((post) => isPublished(post, true)));
+const drafts = sourcePosts.filter((post) => post.data.draft);
+const listPages = chunk(published, site.postsPerPage);
+const ids = (posts: SourcePost[]) => posts.map((post) => post.id);
+const postHtml = (post: SourcePost) => read(`blog/${post.id}/index.html`);
+
+/** The posts a page links to, in page order, each once. */
+function linkedPosts(html: string): string[] {
+  const slugs = [...html.matchAll(/href="\/blog\/([^"/]+)\/"/g)].map((match) => match[1] ?? '');
+  return slugs.filter((slug, index) => slugs.indexOf(slug) === index);
+}
+
+/** The markup of one post's card on a listing page. */
+function card(html: string, post: SourcePost): string {
+  return html.split('<article').find((part) => part.includes(`href="/blog/${post.id}/"`)) ?? '';
+}
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -21,82 +87,135 @@ function siteFiles(): string[] {
     .filter((file) => !file.startsWith('pagefind/'));
 }
 
+beforeAll(() => {
+  if (!existsSync(dist)) throw new Error('dist/ does not exist. Run `npm run build` first.');
+});
+
 describe('layout', () => {
-  it('sets the theme before first paint', () => {
+  it('sets the theme with a plain inline script in the head', () => {
     const html = read('index.html');
     const head = html.slice(0, html.indexOf('</head>'));
-    expect(head).toContain("localStorage.getItem('theme')");
+    // No attributes on the tag: a module or deferred script would run after first paint.
+    expect(head).toMatch(/<script>[^<]*localStorage\.getItem\('theme'\)/);
   });
 
   it('renders the theme toggle hidden until its script runs', () => {
-    expect(read('index.html')).toMatch(/<button id="theme-toggle"[^>]* hidden/);
+    expect(read('index.html')).toMatch(/<button id="theme-toggle"[^>]*\shidden[\s>]/);
   });
 
   it('has a canonical URL, a feed link and the favicon', () => {
     const html = read('index.html');
-    expect(html).toContain('<link rel="canonical" href="https://akashca-pro.github.io/">');
+    expect(html).toContain(`<link rel="canonical" href="${origin}/">`);
     expect(html).toContain('href="/rss.xml"');
     expect(exists('favicon.svg')).toBe(true);
   });
 });
 
 describe('home page', () => {
-  it('lists the hello-world post', () => {
-    expect(read('index.html')).toContain('href="/blog/hello-world/"');
+  it('lists the newest posts, newest first', () => {
+    expect(linkedPosts(read('index.html'))).toEqual(ids(listPages[0] ?? []));
   });
 
-  it('shows the cover as an optimized image', () => {
-    expect(read('index.html')).toMatch(/<img[^>]+src="\/_astro\/cover\.[^"]+\.webp"/);
+  it('says so only when there are no posts', () => {
+    expect(read('index.html').includes('No posts yet.')).toBe(published.length === 0);
   });
 
-  it('shows the date and reading time', () => {
-    expect(read('index.html')).toMatch(/25 Nov 2026<\/time> · 1 min read/);
+  it('shows a cover image or a text tile on every card', () => {
+    const html = read('index.html');
+    for (const post of listPages[0] ?? []) {
+      if (post.hasCover) {
+        expect(card(html, post), post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+\.webp"/);
+      } else {
+        expect(card(html, post), post.id).toContain('class="tile"');
+      }
+    }
+  });
+
+  it('shows the date and reading time on every card', () => {
+    const html = read('index.html');
+    for (const post of listPages[0] ?? []) {
+      expect(card(html, post), post.id).toContain(`${formatDate(post.data.pubDate)}</time> · `);
+      expect(card(html, post), post.id).toMatch(/ · \d+ min read/);
+    }
+  });
+
+  it('puts older posts on /page/N/ and builds no page beyond the last', () => {
+    listPages.slice(1).forEach((posts, index) => {
+      expect(linkedPosts(read(`page/${index + 2}/index.html`))).toEqual(ids(posts));
+    });
+    expect(exists(`page/${Math.max(listPages.length, 1) + 1}/index.html`)).toBe(false);
   });
 });
 
 describe('post page', () => {
-  it('exists for hello-world', () => {
-    expect(exists('blog/hello-world/index.html')).toBe(true);
+  it('exists for every published post', () => {
+    for (const post of published) {
+      expect(exists(`blog/${post.id}/index.html`), post.id).toBe(true);
+    }
   });
 
-  it('serves the cover as an optimized image', () => {
-    expect(read('blog/hello-world/index.html')).toMatch(/<img[^>]+src="\/_astro\/cover\.[^"]+\.webp"/);
+  it('gives a post with a cover an optimized image and an absolute social preview', () => {
+    for (const post of published) {
+      const html = postHtml(post);
+      if (post.hasCover) {
+        expect(html, post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+\.webp"[^>]+class="cover"/);
+        expect(html, post.id).toContain(`<meta property="og:image" content="${origin}/_astro/`);
+      } else {
+        expect(html, post.id).not.toContain('og:image');
+      }
+    }
   });
 
-  it('has an absolute social preview image', () => {
-    expect(read('blog/hello-world/index.html')).toMatch(
-      /<meta property="og:image" content="https:\/\/akashca-pro\.github\.io\/_astro\/cover\.[^"]+\.jpe?g">/,
-    );
-  });
-
-  it('marks the article for indexing', () => {
-    expect(read('blog/hello-world/index.html')).toContain('data-pagefind-body');
+  it('marks every article for the search index', () => {
+    for (const post of published) {
+      expect(postHtml(post), post.id).toContain('data-pagefind-body');
+    }
   });
 
   it('highlights code with both themes', () => {
-    const html = read('blog/hello-world/index.html');
-    expect(html).toContain('--shiki-light:');
-    expect(html).toContain('--shiki-dark:');
+    for (const post of published.filter((candidate) => candidate.hasCode)) {
+      expect(postHtml(post), post.id).toContain('--shiki-light:');
+      expect(postHtml(post), post.id).toContain('--shiki-dark:');
+    }
+  });
+
+  it('links every post to its older and newer neighbour', () => {
+    for (const post of published) {
+      const { newer, older } = adjacentPosts(published, post.id);
+      for (const neighbour of [newer, older]) {
+        if (neighbour) expect(postHtml(post), post.id).toContain(`href="/blog/${neighbour.id}/"`);
+      }
+    }
   });
 });
 
 describe('tag pages', () => {
-  it('lists every tag with its count', () => {
-    expect(read('tags/index.html')).toMatch(/href="\/tags\/meta\/"[^>]*>#meta<\/a> <span[^>]*>\(1\)<\/span>/);
+  it('lists every tag with its post count', () => {
+    const html = read('tags/index.html');
+    const tags = collectTags(published);
+    expect(html.includes('No tags yet.')).toBe(tags.length === 0);
+    for (const { tag, count } of tags) {
+      expect(html).toMatch(new RegExp(`href="/tags/${tag}/"[^>]*>#${tag}</a> <span[^>]*>\\(${count}\\)</span>`));
+    }
   });
 
-  it('has a page per tag that lists its posts', () => {
-    expect(read('tags/meta/index.html')).toContain('href="/blog/hello-world/"');
+  it('has a page per tag that lists exactly its posts', () => {
+    for (const { tag } of collectTags(published)) {
+      const tagged = published.filter((post) => post.data.tags.includes(tag));
+      expect(linkedPosts(read(`tags/${tag}/index.html`)), tag).toEqual(ids(tagged));
+    }
   });
 });
 
 describe('static pages', () => {
   it('has an about page', () => {
-    expect(read('about/index.html')).toContain('<title>About · akashca</title>');
+    expect(read('about/index.html')).toContain(`<title>About · ${site.name}</title>`);
   });
 
-  it('has a 404 page that links home', () => {
-    expect(read('404.html')).toContain('href="/"');
+  it('has a 404 page that says so and links back', () => {
+    const html = read('404.html');
+    expect(html).toMatch(/<h1[^>]*>404<\/h1>/);
+    expect(html).toContain('Go to the home page');
   });
 });
 
@@ -107,40 +226,51 @@ describe('search', () => {
     expect(html).toContain('src="/pagefind/pagefind-component-ui.js"');
   });
 
-  it('builds the search index', () => {
+  it('indexes the published posts and nothing else', () => {
     expect(exists('pagefind/pagefind.js')).toBe(true);
     expect(exists('pagefind/pagefind-component-ui.js')).toBe(true);
     expect(exists('pagefind/pagefind-component-ui.css')).toBe(true);
+    if (published.length === 0) return;
+    const entry = JSON.parse(read('pagefind/pagefind-entry.json')) as {
+      languages: Record<string, { page_count: number }>;
+    };
+    const indexed = Object.values(entry.languages).reduce((sum, language) => sum + language.page_count, 0);
+    expect(indexed).toBe(published.length);
   });
 });
 
 describe('feeds', () => {
-  it('includes the hello-world post in the RSS feed', () => {
-    expect(read('rss.xml')).toContain('https://akashca-pro.github.io/blog/hello-world/');
+  it('lists the published posts in the RSS feed, newest first', () => {
+    const links = [...read('rss.xml').matchAll(/<link>([^<]+)<\/link>/g)].map((match) => match[1]);
+    const postLinks = links.filter((link) => link?.includes('/blog/'));
+    expect(postLinks).toEqual(published.map((post) => `${origin}/blog/${post.id}/`));
   });
 
   it('has a sitemap that robots.txt points to', () => {
     expect(exists('sitemap-index.xml')).toBe(true);
-    expect(read('robots.txt')).toContain('Sitemap: https://akashca-pro.github.io/sitemap-index.xml');
+    expect(read('robots.txt')).toContain(`Sitemap: ${origin}/sitemap-index.xml`);
   });
 });
 
 describe('drafts', () => {
-  it('leaves the draft post out of every page and feed', () => {
-    expect(exists('blog/markdown-style-guide')).toBe(false);
-    const leaks = siteFiles()
-      .filter((file) => /\.(html|xml)$/.test(file))
-      .filter((file) => read(file).includes('markdown-style-guide'));
-    expect(leaks).toEqual([]);
+  // Passes with nothing to check when no post is a draft.
+  it('leaves every draft out of the pages, feed and sitemap', () => {
+    const pages = siteFiles().filter((file) => /\.(html|xml)$/.test(file));
+    for (const draft of drafts) {
+      expect(exists(`blog/${draft.id}`), draft.id).toBe(false);
+      const leaks = pages.filter((file) => read(file).includes(`/blog/${draft.id}/`));
+      expect(leaks, draft.id).toEqual([]);
+    }
   });
 });
 
 describe('motion', () => {
-  it('ships no transitions or animations in the site styles', () => {
+  it('ships no transitions or animations in the site stylesheets', () => {
     const motion = /\b(transition|animation)(-[a-z-]+)?\s*:|@keyframes|scroll-behavior/;
     const offenders = siteFiles().filter((file) => {
       if (file.endsWith('.css')) return motion.test(read(file));
       if (file.endsWith('.html')) {
+        // Only real <style> blocks: a post that shows CSS in a code sample is not an offender.
         const styles = [...read(file).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)];
         return styles.some((match) => motion.test(match[1] ?? ''));
       }
