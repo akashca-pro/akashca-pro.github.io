@@ -1,0 +1,27 @@
+# All Node tooling runs in this container. Nothing is installed on the host.
+#
+#   docker compose run --rm site npm install     install dependencies
+#   docker compose up                            dev server at http://localhost:4321
+#   docker compose run --rm site npm run verify  type-check, test and build
+name: blog
+
+services:
+  site:
+    image: node:24-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+      # Dependencies live in a Docker volume, not in the project folder on the host.
+      - node_modules:/app/node_modules
+    ports:
+      # Reachable from this machine only.
+      - "127.0.0.1:4321:4321"
+    environment:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      # File-change events do not cross from Windows into the container, so the
+      # dev server polls for changes instead. Read in astro.config.mjs.
+      WATCH_POLLING: "true"
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  node_modules:
