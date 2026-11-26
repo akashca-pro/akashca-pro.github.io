@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Search" description="Search every post on this blog.">
+  <link slot="head" rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
+
+  <h1 class="page-title">Search</h1>
+  <div id="search">
+    <pagefind-input placeholder="Search posts"></pagefind-input>
+    <pagefind-summary></pagefind-summary>
+    <pagefind-results></pagefind-results>
+  </div>
+  <p id="search-note" class="muted" hidden>
+    Search could not load. On the dev server it only works after <code>npm run build</code> and <code>npm run preview</code>.
+  </p>
+  <noscript><p class="muted">Search needs JavaScript.</p></noscript>
+
+  <!-- Pagefind writes its files into dist/pagefind/ after the build. They do not exist
+       on the dev server, so the script fails to load there and the note is shown. -->
+  <script
+    is:inline
+    type="module"
+    src="/pagefind/pagefind-component-ui.js"
+    onerror="document.getElementById('search-note').hidden = false"></script>
+</BaseLayout>
+
+<style is:global>
+  /* Pagefind's components ignore site styles and read only these variables.
+     Mapping them to the site tokens makes search follow the light/dark theme,
+     and rem sizes make it follow the reader's browser font size. */
+  #search {
+    --pf-text: var(--fg);
+    --pf-text-secondary: var(--muted);
+    --pf-text-muted: var(--muted);
+    --pf-background: var(--bg);
+    --pf-border: var(--line);
+    --pf-border-focus: var(--accent);
+    --pf-hover: var(--soft);
+    --pf-mark: var(--fg);
+    --pf-skeleton: var(--soft);
+    --pf-skeleton-shine: var(--line);
+    --pf-outline-focus: var(--accent);
+    --pf-font: var(--font-mono);
+    --pf-input-font-size: 1rem;
+    --pf-summary-font-size: 0.875rem;
+    --pf-result-title-font-size: 1rem;
+    --pf-result-excerpt-font-size: 0.9375rem;
+  }
+</style>
