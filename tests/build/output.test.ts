@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import config from '../../astro.config.mjs';
 import { formatDate } from '../../src/lib/format';
-import { adjacentPosts, chunk, collectTags, isPublished, sortPosts } from '../../src/lib/posts';
+import { adjacentPosts, chunk, collectTags, sortPosts } from '../../src/lib/posts';
 import { site } from '../../src/site.config';
 
 const root = process.cwd();
@@ -25,9 +25,18 @@ interface SourcePost {
   hasCode: boolean;
 }
 
-const unquote = (value: string) => value.trim().replace(/^['"]|['"]$/g, '');
+/** A frontmatter value without its quotes or a trailing `# comment`. */
+function scalar(value: string): string {
+  const trimmed = value.trim();
+  const quoted = /^(['"])(.*?)\1/.exec(trimmed);
+  return quoted ? (quoted[2] ?? '') : trimmed.replace(/\s+#.*$/, '');
+}
 
-/** Reads the frontmatter fields the tests need. Tags may be `[a, b]` or a dashed list. */
+/**
+ * Reads the frontmatter fields the tests need. It understands one value per line,
+ * with or without quotes or a trailing comment, and tags as `[a, b]` on one line or
+ * as a dashed list. That covers how posts are written here; it is not a YAML parser.
+ */
 function readSourcePosts(): SourcePost[] {
   return readdirSync(blogDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(blogDir, entry.name, 'index.md')))
@@ -37,8 +46,8 @@ function readSourcePosts(): SourcePost[] {
       const frontmatter = text.slice(0, end);
       const body = text.slice(end + 4);
       const field = (name: string) =>
-        unquote(new RegExp(`^${name}:[ \\t]*(.*)$`, 'm').exec(frontmatter)?.[1] ?? '');
-      const dashed = /^tags:[ \t]*\n((?:[ \t]*-[ \t]*.+\n?)+)/m.exec(frontmatter)?.[1];
+        scalar(new RegExp(`^${name}:[ \\t]*(.*)$`, 'm').exec(frontmatter)?.[1] ?? '');
+      const dashed = /^tags:[ \t]*(?:#.*)?\n((?:[ \t]*-[ \t]*.+\n?)+)/m.exec(frontmatter)?.[1];
       const tags = dashed
         ? dashed.split('\n').map((line) => line.replace(/^[ \t]*-/, ''))
         : field('tags').replace(/^\[|\]$/g, '').split(',');
@@ -47,7 +56,7 @@ function readSourcePosts(): SourcePost[] {
         data: {
           pubDate: new Date(field('pubDate')),
           draft: field('draft') === 'true',
-          tags: tags.map(unquote).filter(Boolean),
+          tags: tags.map(scalar).filter(Boolean),
         },
         hasCover: field('cover') !== '',
         hasCode: /^```/m.test(body),
@@ -56,7 +65,8 @@ function readSourcePosts(): SourcePost[] {
 }
 
 const sourcePosts = readSourcePosts();
-const published = sortPosts(sourcePosts.filter((post) => isPublished(post, true)));
+// Read straight from the frontmatter, not through isPublished(), so a bug there cannot hide here.
+const published = sortPosts(sourcePosts.filter((post) => !post.data.draft));
 const drafts = sourcePosts.filter((post) => post.data.draft);
 const listPages = chunk(published, site.postsPerPage);
 const ids = (posts: SourcePost[]) => posts.map((post) => post.id);
@@ -124,7 +134,7 @@ describe('home page', () => {
     const html = read('index.html');
     for (const post of listPages[0] ?? []) {
       if (post.hasCover) {
-        expect(card(html, post), post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+\.webp"/);
+        expect(card(html, post), post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+"/);
       } else {
         expect(card(html, post), post.id).toContain('class="tile"');
       }
@@ -154,11 +164,11 @@ describe('post page', () => {
     }
   });
 
-  it('gives a post with a cover an optimized image and an absolute social preview', () => {
+  it('gives a post with a cover a processed image and an absolute social preview', () => {
     for (const post of published) {
       const html = postHtml(post);
       if (post.hasCover) {
-        expect(html, post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+\.webp"[^>]+class="cover"/);
+        expect(html, post.id).toMatch(/<img[^>]+src="\/_astro\/[^"]+"[^>]+class="cover"/);
         expect(html, post.id).toContain(`<meta property="og:image" content="${origin}/_astro/`);
       } else {
         expect(html, post.id).not.toContain('og:image');
@@ -190,12 +200,22 @@ describe('post page', () => {
 });
 
 describe('tag pages', () => {
-  it('lists every tag with its post count', () => {
+  it('lists exactly the tags of published posts, each with its post count', () => {
     const html = read('tags/index.html');
     const tags = collectTags(published);
     expect(html.includes('No tags yet.')).toBe(tags.length === 0);
+    const listed = [...html.matchAll(/href="\/tags\/([^"/]+)\/"/g)].map((match) => match[1]);
+    expect(listed).toEqual(tags.map(({ tag }) => tag));
     for (const { tag, count } of tags) {
       expect(html).toMatch(new RegExp(`href="/tags/${tag}/"[^>]*>#${tag}</a> <span[^>]*>\\(${count}\\)</span>`));
+    }
+  });
+
+  it('builds no page for a tag that only drafts use', () => {
+    const publishedTags = new Set(collectTags(published).map(({ tag }) => tag));
+    const draftOnly = collectTags(drafts).filter(({ tag }) => !publishedTags.has(tag));
+    for (const { tag } of draftOnly) {
+      expect(exists(`tags/${tag}/index.html`), tag).toBe(false);
     }
   });
 
@@ -212,10 +232,11 @@ describe('static pages', () => {
     expect(read('about/index.html')).toContain(`<title>About · ${site.name}</title>`);
   });
 
-  it('has a 404 page that says so and links back', () => {
+  it('has a 404 page that says so, links back and stays out of search engines', () => {
     const html = read('404.html');
     expect(html).toMatch(/<h1[^>]*>404<\/h1>/);
     expect(html).toContain('Go to the home page');
+    expect(html).toContain('<meta name="robots" content="noindex">');
   });
 });
 

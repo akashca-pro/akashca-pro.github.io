@@ -14,6 +14,13 @@ describe('formatDate', () => {
     expect(formatDate(new Date('2026-09-30T00:00:00Z'))).toBe('30 Sep 2026');
   });
 
+  it('abbreviates every month to three letters', () => {
+    const months = Array.from({ length: 12 }, (_, month) =>
+      formatDate(new Date(Date.UTC(2026, month, 15))).slice(3, 6),
+    );
+    expect(months).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  });
+
   it('uses the UTC day even late in the UTC evening', () => {
     expect(formatDate(new Date('2026-11-20T23:59:59Z'))).toBe('20 Nov 2026');
   });

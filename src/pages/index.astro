@@ -11,7 +11,8 @@ const pages = chunk(await getPosts(), site.postsPerPage);
 ---
 
 <BaseLayout>
-  <p class="mono muted tagline">{site.tagline}</p>
+  <!-- The page's only h1, so heading navigation has a starting point. Styled as plain text. -->
+  <h1 class="mono muted tagline">{site.tagline}</h1>
   <PostGrid posts={pages[0] ?? []} />
   <Pagination current={1} last={pages.length} />
 </BaseLayout>
@@ -19,5 +20,7 @@ const pages = chunk(await getPosts(), site.postsPerPage);
 <style>
   .tagline {
     margin: 28px 0 20px;
+    font-weight: 400;
+    line-height: 1.7;
   }
 </style>

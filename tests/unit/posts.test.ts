@@ -129,6 +129,11 @@ describe('chunk', () => {
   it('returns no pages for an empty list', () => {
     expect(chunk([], 10)).toEqual([]);
   });
+
+  it('rejects a page size below 1 instead of looping forever', () => {
+    expect(() => chunk([1, 2], 0)).toThrow(RangeError);
+    expect(() => chunk([1, 2], Number.NaN)).toThrow(RangeError);
+  });
 });
 
 describe('pageHref', () => {

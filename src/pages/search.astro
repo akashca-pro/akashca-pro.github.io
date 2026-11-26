@@ -12,7 +12,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <pagefind-results></pagefind-results>
   </div>
   <p id="search-note" class="muted" hidden>
-    Search could not load. On the dev server it only works after <code>npm run build</code> and <code>npm run preview</code>.
+    {
+      import.meta.env.DEV
+        ? 'Search does not work on the dev server. Run "npm run build", then "npm run preview".'
+        : 'Search could not load. Please try again later.'
+    }
   </p>
   <noscript><p class="muted">Search needs JavaScript.</p></noscript>
 

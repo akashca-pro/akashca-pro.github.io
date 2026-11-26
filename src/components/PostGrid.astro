@@ -22,15 +22,16 @@ const { posts } = Astro.props;
 }
 
 <style>
+  /* minmax(0, 1fr) lets a column shrink below its longest word instead of overflowing. */
   .grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
 
   @media (min-width: 720px) {
     .grid {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

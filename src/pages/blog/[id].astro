@@ -124,6 +124,11 @@ const ogImage = cover
     overflow-wrap: break-word;
   }
 
+  /* Lets a link shrink and wrap instead of being held at the width of its longest word. */
+  nav span {
+    min-width: 0;
+  }
+
   nav span:last-child {
     text-align: right;
   }

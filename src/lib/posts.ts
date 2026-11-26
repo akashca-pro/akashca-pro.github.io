@@ -21,7 +21,10 @@ export function sortPosts<T extends PostLike>(posts: T[]): T[] {
   );
 }
 
-/** Whole minutes at 200 words per minute, never less than 1. */
+/**
+ * Whole minutes at 200 words per minute, never less than 1. It counts every word of
+ * the text it is given, so for raw Markdown that includes code blocks and URLs.
+ */
 export function readingTime(text: string): number {
   const words = text.split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 200));
@@ -52,6 +55,8 @@ export function adjacentPosts<T extends { id: string }>(
 
 /** Splits a list into pages of `size` items. An empty list has no pages. */
 export function chunk<T>(items: T[], size: number): T[][] {
+  // A size of 0 would loop forever, so fail with a clear message instead.
+  if (!(size >= 1)) throw new RangeError(`Page size must be at least 1, got ${size}`);
   const pages: T[][] = [];
   for (let start = 0; start < items.length; start += size) {
     pages.push(items.slice(start, start + size));
