@@ -1,4 +1,9 @@
 /* Styles for rendered Markdown. */
+.prose {
+  /* Long identifiers, inline code and URLs wrap instead of widening the page. */
+  overflow-wrap: break-word;
+}
+
 .prose > * + * {
   margin-top: 1.1em;
 }
@@ -11,6 +16,11 @@
 .prose h3 {
   margin-top: 1.6em;
   font-size: 1.15rem;
+}
+
+.prose h4 {
+  margin-top: 1.4em;
+  font-size: 1rem;
 }
 
 .prose a {
@@ -65,7 +75,14 @@
   background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 6px;
+  /* Set here because browsers shrink the text of a bare <pre> to 13px. */
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
   line-height: 1.55;
+}
+
+.prose pre code {
+  font-size: inherit;
 }
 
 /* Syntax colors: the highlighter writes both themes as CSS variables on each token. */
@@ -85,11 +102,15 @@
 .prose td {
   padding: 6px 12px;
   border: 1px solid var(--line);
-  text-align: left;
 }
 
 .prose th {
   background: var(--soft);
   font-family: var(--font-mono);
   font-size: 0.875rem;
+}
+
+/* Browsers center header cells. Keep them left unless the Markdown table sets an alignment. */
+.prose th:not([align]) {
+  text-align: left;
 }

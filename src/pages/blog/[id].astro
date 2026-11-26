@@ -49,7 +49,21 @@ const ogImage = cover
         }
         {draft && <span class="draft"> · draft</span>}
       </p>
-      {cover && <Image class="cover" src={cover} alt={coverAlt} width={1440} />}
+      {
+        cover && (
+          // The cover is the first large thing on the page, so it loads eagerly and at high priority.
+          <Image
+            class="cover"
+            src={cover}
+            alt={coverAlt}
+            width={1440}
+            widths={[720, 1440]}
+            sizes="(min-width: 760px) 720px, 100vw"
+            loading="eager"
+            fetchpriority="high"
+          />
+        )
+      }
     </header>
     <div class="prose">
       <Content />
@@ -79,7 +93,9 @@ const ogImage = cover
 
   h1 {
     margin: 10px 0 8px;
-    font-size: 2rem;
+    /* 2rem on wide screens, smaller on phones so a long title does not fill the screen. */
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    overflow-wrap: break-word;
   }
 
   .draft {
@@ -105,6 +121,9 @@ const ogImage = cover
     margin-top: 48px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
-    color: var(--muted);
+  }
+
+  nav span:last-child {
+    text-align: right;
   }
 </style>
