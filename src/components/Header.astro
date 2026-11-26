@@ -1,14 +1,16 @@
 ---
 import ThemeToggle from './ThemeToggle.astro';
 import { site } from '../site.config';
+
+// The name opens the About page, so the menu's first link is the way back to the posts.
 ---
 
 <header>
   <div class="container bar">
-    <a class="name" href="/">{site.name}</a>
+    <a class="name" href="/about/">{site.name}</a>
     <nav aria-label="Main">
+      <a href="/">posts</a>
       <a href="/tags/">tags</a>
-      <a href="/about/">about</a>
       <a href="/search/">search</a>
       <ThemeToggle />
     </nav>

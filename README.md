@@ -42,7 +42,7 @@ Frontmatter rules: `title` (max 120 characters), `description` (max 200) and `pu
 
 ## Site settings
 
-Name, tagline, author and social links are in `src/site.config.ts`. Colors and font stacks are in `src/styles/tokens.css`; the font files themselves are imported at the top of `src/layouts/BaseLayout.astro`. The site URL is in `astro.config.mjs` and `public/robots.txt`.
+The site name, description, author, role, contact email and social links are in `src/site.config.ts`. The About page (`src/pages/about.astro`) shows the author, role, an "email me" button and the social links from there; the site name in the header links to it. Colors and font stacks are in `src/styles/tokens.css`; the font files themselves are imported at the top of `src/layouts/BaseLayout.astro`. The site URL is in `astro.config.mjs` and `public/robots.txt`.
 
 ## Deploying
 

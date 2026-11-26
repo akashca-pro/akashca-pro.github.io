@@ -1,13 +1,9 @@
 ---
+import { socialLinks } from '../lib/social';
 import { site } from '../site.config';
 
 const year = new Date().getUTCFullYear();
-// A social link with an empty URL is not rendered.
-const links = [
-  { label: 'github', href: site.social.github },
-  { label: 'linkedin', href: site.social.linkedin },
-  { label: 'rss', href: '/rss.xml' },
-].filter((link) => link.href !== '');
+const links = [...socialLinks, { label: 'rss', href: '/rss.xml' }];
 ---
 
 <footer>

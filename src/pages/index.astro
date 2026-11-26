@@ -8,19 +8,21 @@ import { site } from '../site.config';
 
 // Page 1 of the post list. Later pages are built by src/pages/page/[page].astro.
 const pages = chunk(await getPosts(), site.postsPerPage);
+
+// The h1 is the page's only one, so heading navigation has a starting point.
+// It is not shown: the page opens straight on the posts.
 ---
 
 <BaseLayout>
-  <!-- The page's only h1, so heading navigation has a starting point. Styled as plain text. -->
-  <h1 class="mono muted tagline">{site.tagline}</h1>
-  <PostGrid posts={pages[0] ?? []} />
+  <h1 class="visually-hidden">Posts</h1>
+  <div class="posts">
+    <PostGrid posts={pages[0] ?? []} />
+  </div>
   <Pagination current={1} last={pages.length} />
 </BaseLayout>
 
 <style>
-  .tagline {
-    margin: 28px 0 20px;
-    font-weight: 400;
-    line-height: 1.7;
+  .posts {
+    padding-top: 28px;
   }
 </style>

@@ -16,7 +16,7 @@ interface Props {
 }
 
 const { title, description = site.description, image, type = 'website' } = Astro.props;
-const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.tagline}`;
+const pageTitle = title ? `${title} · ${site.name}` : site.name;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 ---
 

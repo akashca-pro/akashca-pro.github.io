@@ -119,9 +119,23 @@ describe('layout', () => {
     expect(html).toContain('href="/rss.xml"');
     expect(exists('favicon.svg')).toBe(true);
   });
+
+  it('links the site name to the about page and the menu to the post list', () => {
+    const html = read('index.html');
+    const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    const beforeMenu = header.slice(0, header.indexOf('<nav'));
+    const menu = header.slice(header.indexOf('<nav'));
+    expect(beforeMenu).toMatch(/<a[^>]*href="\/about\/"[^>]*>[^<]+<\/a>/);
+    // The name no longer leads home, so the menu has to.
+    expect(menu).toMatch(/<a[^>]*href="\/"[^>]*>[^<]+<\/a>/);
+  });
 });
 
 describe('home page', () => {
+  it('has exactly one top-level heading', () => {
+    expect([...read('index.html').matchAll(/<h1[\s>]/g)]).toHaveLength(1);
+  });
+
   it('lists the newest posts, newest first', () => {
     expect(linkedPosts(read('index.html'))).toEqual(ids(listPages[0] ?? []));
   });
@@ -228,11 +242,20 @@ describe('tag pages', () => {
 });
 
 describe('static pages', () => {
-  // Checks structure only, so rewriting the About page or its title never fails this.
-  it('has an about page with a title and one top-level heading', () => {
+  // Checks structure and the settings in site.config.ts, never fixed wording, so
+  // changing a name, a link or the email there never fails this.
+  it('has an about page with one top-level heading and the links from the site settings', () => {
     const html = read('about/index.html');
     expect(html).toMatch(/<title>[^<]+<\/title>/);
     expect([...html.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
+    // Only <main>: the footer repeats the social links on every page.
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    for (const href of [site.social.github, site.social.linkedin].filter((url) => url !== '')) {
+      expect(main).toContain(`href="${href}"`);
+    }
+    // The email button is there exactly when an address is set.
+    expect(main.includes('href="mailto:')).toBe(site.email !== '');
+    if (site.email !== '') expect(main).toContain(`href="mailto:${site.email}"`);
   });
 
   it('has a 404 page that says so, links back and stays out of search engines', () => {

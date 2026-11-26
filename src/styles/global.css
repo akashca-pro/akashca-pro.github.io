@@ -82,3 +82,13 @@ button {
   margin: 32px 0 20px;
   font-size: 1.6rem;
 }
+
+/* For text a screen reader should read but the page should not show. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

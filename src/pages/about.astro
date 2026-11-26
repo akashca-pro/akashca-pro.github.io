@@ -1,0 +1,66 @@
+---
+// Who writes the blog and how to reach them. The site name in the header links here.
+// Everything shown comes from src/site.config.ts.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { socialLinks } from '../lib/social';
+import { site } from '../site.config';
+---
+
+<BaseLayout title="About" description={`About ${site.author}, ${site.role}.`}>
+  <section class="profile">
+    <h1>{site.author}</h1>
+    <p class="mono muted">{site.role}</p>
+    <div class="links mono">
+      {
+        site.email !== '' && (
+          <a class="button" href={`mailto:${site.email}`}>
+            email me
+          </a>
+        )
+      }
+      {socialLinks.map((link) => <a class="link" href={link.href}>{link.label}</a>)}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .profile {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: 24px;
+  }
+
+  .button {
+    padding: 6px 14px;
+    background: var(--fg);
+    border: 1px solid var(--fg);
+    border-radius: 4px;
+    color: var(--bg);
+  }
+
+  /* Sets the text color too: the site-wide link hover color would match this background. */
+  .button:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  /* A link that stands alone needs more than color to look like one. */
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+</style>
