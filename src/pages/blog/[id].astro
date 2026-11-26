@@ -57,8 +57,8 @@ const ogImage = cover
             src={cover}
             alt={coverAlt}
             width={1440}
-            widths={[720, 1440]}
-            sizes="(min-width: 760px) 720px, 100vw"
+            widths={[720, 960, 1440]}
+            sizes="(min-width: 760px) 720px, calc(100vw - 40px)"
             loading="eager"
             fetchpriority="high"
           />
@@ -121,6 +121,7 @@ const ogImage = cover
     margin-top: 48px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+    overflow-wrap: break-word;
   }
 
   nav span:last-child {
