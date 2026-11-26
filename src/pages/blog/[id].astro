@@ -1,0 +1,110 @@
+---
+import { getImage, Image } from 'astro:assets';
+import { render, type CollectionEntry } from 'astro:content';
+import TagList from '../../components/TagList.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, isoDate } from '../../lib/format';
+import { getPosts } from '../../lib/get-posts';
+import { adjacentPosts, readingTime } from '../../lib/posts';
+import '../../styles/prose.css';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post, ...adjacentPosts(posts, post.id) },
+  }));
+}
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+  newer: CollectionEntry<'blog'> | undefined;
+  older: CollectionEntry<'blog'> | undefined;
+}
+
+const { post, newer, older } = Astro.props;
+const { title, description, pubDate, updatedDate, tags, cover, coverAlt, draft } = post.data;
+const { Content } = await render(post);
+
+// Social preview image: only for posts that have a cover.
+const ogImage = cover
+  ? new URL((await getImage({ src: cover, width: 1200, format: 'jpeg' })).src, Astro.site).href
+  : undefined;
+---
+
+<BaseLayout title={title} description={description} image={ogImage} type="article">
+  <article data-pagefind-body>
+    <header>
+      <TagList tags={tags} />
+      <h1>{title}</h1>
+      <p class="mono muted">
+        <time datetime={isoDate(pubDate)}>{formatDate(pubDate)}</time> · {readingTime(post.body ?? '')} min read
+        {
+          updatedDate && (
+            <span>
+              {' '}
+              · updated <time datetime={isoDate(updatedDate)}>{formatDate(updatedDate)}</time>
+            </span>
+          )
+        }
+        {draft && <span class="draft"> · draft</span>}
+      </p>
+      {cover && <Image class="cover" src={cover} alt={coverAlt} width={1440} />}
+    </header>
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+
+  {
+    (older || newer) && (
+      <nav class="mono" aria-label="More posts">
+        <span>{older && <a href={`/blog/${older.id}/`}>&larr; {older.data.title}</a>}</span>
+        <span>{newer && <a href={`/blog/${newer.id}/`}>{newer.data.title} &rarr;</a>}</span>
+      </nav>
+    )
+  }
+</BaseLayout>
+
+<style>
+  article,
+  nav {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  header {
+    padding: 36px 0 8px;
+  }
+
+  h1 {
+    margin: 10px 0 8px;
+    font-size: 2rem;
+  }
+
+  .draft {
+    color: var(--accent);
+  }
+
+  /* The <img> is rendered by the Image component, so it needs :global. */
+  header :global(.cover) {
+    width: 100%;
+    margin-top: 20px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .prose {
+    padding-top: 12px;
+  }
+
+  nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+  }
+</style>
