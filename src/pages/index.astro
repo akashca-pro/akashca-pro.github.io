@@ -1,8 +1,23 @@
 ---
+import Pagination from '../components/Pagination.astro';
+import PostGrid from '../components/PostGrid.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPosts } from '../lib/get-posts';
+import { chunk } from '../lib/posts';
 import { site } from '../site.config';
+
+// Page 1 of the post list. Later pages are built by src/pages/page/[page].astro.
+const pages = chunk(await getPosts(), site.postsPerPage);
 ---
 
 <BaseLayout>
-  <p class="mono muted">{site.tagline}</p>
+  <p class="mono muted tagline">{site.tagline}</p>
+  <PostGrid posts={pages[0] ?? []} />
+  <Pagination current={1} last={pages.length} />
 </BaseLayout>
+
+<style>
+  .tagline {
+    margin: 28px 0 20px;
+  }
+</style>

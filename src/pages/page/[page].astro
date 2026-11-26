@@ -1,0 +1,32 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Pagination from '../../components/Pagination.astro';
+import PostGrid from '../../components/PostGrid.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPosts } from '../../lib/get-posts';
+import { chunk } from '../../lib/posts';
+import { site } from '../../site.config';
+
+// Pages 2 and up. Page 1 is the home page, so the first chunk is skipped.
+export async function getStaticPaths() {
+  const pages = chunk(await getPosts(), site.postsPerPage);
+  return pages.slice(1).map((posts, index) => ({
+    params: { page: String(index + 2) },
+    props: { posts, current: index + 2, last: pages.length },
+  }));
+}
+
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+  current: number;
+  last: number;
+}
+
+const { posts, current, last } = Astro.props;
+---
+
+<BaseLayout title={`Page ${current}`}>
+  <h1 class="page-title">Page {current}</h1>
+  <PostGrid posts={posts} />
+  <Pagination current={current} last={last} />
+</BaseLayout>

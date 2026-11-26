@@ -1,0 +1,43 @@
+---
+import { pageHref } from '../lib/posts';
+
+interface Props {
+  current: number;
+  last: number;
+}
+
+const { current, last } = Astro.props;
+---
+
+{
+  last > 1 && (
+    <nav class="mono muted" aria-label="Pagination">
+      <span>
+        {current > 1 && (
+          <a href={pageHref(current - 1)} rel="prev">
+            &larr; newer posts
+          </a>
+        )}
+      </span>
+      <span>
+        page {current} of {last}
+      </span>
+      <span>
+        {current < last && (
+          <a href={pageHref(current + 1)} rel="next">
+            older posts &rarr;
+          </a>
+        )}
+      </span>
+    </nav>
+  )
+}
+
+<style>
+  nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 24px 0 0;
+  }
+</style>
