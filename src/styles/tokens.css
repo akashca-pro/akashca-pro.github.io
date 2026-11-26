@@ -1,0 +1,25 @@
+/* The only file that contains color values. light-dark() picks the first value in
+   light mode and the second in dark mode, following the color-scheme set below. */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #0e0e10);
+  --fg: light-dark(#111111, #e4e4e7);
+  --muted: light-dark(#6b6b6b, #a1a1aa);
+  --line: light-dark(#e4e4e7, #2a2a2e);
+  --soft: light-dark(#f6f6f7, #17171a);
+  --accent: light-dark(#0b6bcb, #6cb6ff);
+
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* Set by the inline script in BaseLayout. Without JavaScript neither rule
+   matches and the operating-system preference applies. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

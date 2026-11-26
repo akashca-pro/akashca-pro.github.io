@@ -1,0 +1,43 @@
+---
+import { site } from '../site.config';
+
+const year = new Date().getUTCFullYear();
+// A social link with an empty URL is not rendered.
+const links = [
+  { label: 'github', href: site.social.github },
+  { label: 'linkedin', href: site.social.linkedin },
+  { label: 'rss', href: '/rss.xml' },
+].filter((link) => link.href !== '');
+---
+
+<footer>
+  <div class="container bar">
+    <span>&copy; {year} {site.name}</span>
+    <span class="links">
+      {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    </span>
+  </div>
+</footer>
+
+<style>
+  footer {
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .links {
+    display: flex;
+    gap: 16px;
+  }
+</style>

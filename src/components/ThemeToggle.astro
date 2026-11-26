@@ -1,0 +1,43 @@
+---
+// Hidden until the script below runs, so it never shows without JavaScript.
+---
+
+<button id="theme-toggle" type="button" aria-label="Switch color theme" hidden></button>
+
+<script is:inline>
+  (() => {
+    const button = document.getElementById('theme-toggle');
+    const root = document.documentElement;
+    // The label names the mode a click switches to.
+    const label = () => {
+      button.textContent = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    };
+    label();
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      try {
+        localStorage.setItem('theme', next);
+      } catch {}
+      label();
+    });
+  })();
+</script>
+
+<style>
+  button {
+    padding: 1px 8px;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>

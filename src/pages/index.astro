@@ -1,13 +1,8 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>akashca</title>
-  </head>
-  <body>
-    <h1>akashca</h1>
-  </body>
-</html>
+<BaseLayout>
+  <p class="mono muted">{site.tagline}</p>
+</BaseLayout>

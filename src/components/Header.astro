@@ -1,0 +1,52 @@
+---
+import ThemeToggle from './ThemeToggle.astro';
+import { site } from '../site.config';
+---
+
+<header>
+  <div class="container bar">
+    <a class="name" href="/">{site.name}</a>
+    <nav aria-label="Main">
+      <a href="/tags/">tags</a>
+      <a href="/about/">about</a>
+      <a href="/search/">search</a>
+      <ThemeToggle />
+    </nav>
+  </div>
+</header>
+
+<style>
+  header {
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 14px;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .name {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  nav a {
+    color: var(--muted);
+  }
+
+  nav a:hover {
+    color: var(--accent);
+  }
+</style>
