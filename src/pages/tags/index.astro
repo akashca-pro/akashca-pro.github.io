@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPosts } from '../../lib/get-posts';
+import { collectTags } from '../../lib/posts';
+
+const tags = collectTags(await getPosts());
+---
+
+<BaseLayout title="Tags" description="Every topic on this blog.">
+  <h1 class="page-title">Tags</h1>
+  {
+    tags.length === 0 ? (
+      <p class="muted">No tags yet.</p>
+    ) : (
+      <ul class="mono">
+        {tags.map(({ tag, count }) => (
+          <li>
+            <a class="tag" href={`/tags/${tag}/`}>
+              #{tag}
+            </a>{' '}
+            <span class="muted">({count})</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</BaseLayout>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    margin-top: 8px;
+  }
+</style>
