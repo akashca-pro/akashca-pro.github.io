@@ -2,20 +2,23 @@
 // Hidden until the script below runs, so it never shows without JavaScript.
 ---
 
-<button id="theme-toggle" type="button" aria-label="Switch color theme" hidden></button>
+<button id="theme-toggle" type="button" hidden></button>
 
 <script is:inline>
   (() => {
     const button = document.getElementById('theme-toggle');
     const root = document.documentElement;
-    // The label names the mode a click switches to.
+    const otherTheme = () => (root.dataset.theme === 'dark' ? 'light' : 'dark');
+    // The button shows the mode a click switches to. Its accessible name contains
+    // that same word, so "click dark" works with voice control.
     const label = () => {
-      button.textContent = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      button.textContent = otherTheme();
+      button.setAttribute('aria-label', `Switch to ${otherTheme()} theme`);
     };
     label();
     button.hidden = false;
     button.addEventListener('click', () => {
-      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      const next = otherTheme();
       root.dataset.theme = next;
       try {
         localStorage.setItem('theme', next);
@@ -32,7 +35,7 @@
     border: 1px solid var(--line);
     border-radius: 4px;
     font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 0.875rem;
     cursor: pointer;
   }
 
