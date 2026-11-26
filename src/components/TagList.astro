@@ -1,4 +1,6 @@
 ---
+import { tagHref } from '../lib/posts';
+
 interface Props {
   tags: string[];
 }
@@ -11,7 +13,7 @@ const { tags } = Astro.props;
     <ul>
       {tags.map((tag) => (
         <li>
-          <a class="tag" href={`/tags/${tag}/`}>
+          <a class="tag" href={tagHref(tag)}>
             #{tag}
           </a>
         </li>

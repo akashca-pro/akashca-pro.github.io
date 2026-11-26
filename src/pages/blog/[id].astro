@@ -5,7 +5,7 @@ import TagList from '../../components/TagList.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { formatDate, isoDate } from '../../lib/format';
 import { getPosts } from '../../lib/get-posts';
-import { adjacentPosts, readingTime } from '../../lib/posts';
+import { adjacentPosts, postHref, readingTime } from '../../lib/posts';
 import '../../styles/prose.css';
 
 export async function getStaticPaths() {
@@ -35,9 +35,12 @@ const ogImage = cover
 <BaseLayout title={title} description={description} image={ogImage} type="article">
   <article data-pagefind-body>
     <header>
-      <TagList tags={tags} />
+      <!-- Tags and dates are kept out of the search index so excerpts show the post's text. -->
+      <div data-pagefind-ignore>
+        <TagList tags={tags} />
+      </div>
       <h1>{title}</h1>
-      <p class="mono muted">
+      <p class="mono muted" data-pagefind-ignore>
         <time datetime={isoDate(pubDate)}>{formatDate(pubDate)}</time> · {readingTime(post.body ?? '')} min read
         {
           updatedDate && (
@@ -73,8 +76,8 @@ const ogImage = cover
   {
     (older || newer) && (
       <nav class="mono" aria-label="More posts">
-        <span>{older && <a href={`/blog/${older.id}/`}>&larr; {older.data.title}</a>}</span>
-        <span>{newer && <a href={`/blog/${newer.id}/`}>{newer.data.title} &rarr;</a>}</span>
+        <span>{older && <a href={postHref(older.id)}>&larr; {older.data.title}</a>}</span>
+        <span>{newer && <a href={postHref(newer.id)}>{newer.data.title} &rarr;</a>}</span>
       </nav>
     )
   }
@@ -95,7 +98,6 @@ const ogImage = cover
     margin: 10px 0 8px;
     /* 2rem on wide screens, smaller on phones so a long title does not fill the screen. */
     font-size: clamp(1.5rem, 6vw, 2rem);
-    overflow-wrap: break-word;
   }
 
   .draft {

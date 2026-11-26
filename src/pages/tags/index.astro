@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getPosts } from '../../lib/get-posts';
-import { collectTags } from '../../lib/posts';
+import { collectTags, tagHref } from '../../lib/posts';
 
 const tags = collectTags(await getPosts());
 ---
@@ -15,7 +15,7 @@ const tags = collectTags(await getPosts());
       <ul class="mono">
         {tags.map(({ tag, count }) => (
           <li>
-            <a class="tag" href={`/tags/${tag}/`}>
+            <a class="tag" href={tagHref(tag)}>
               #{tag}
             </a>{' '}
             <span class="muted">({count})</span>

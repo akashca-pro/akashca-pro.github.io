@@ -15,7 +15,7 @@ All Node tooling runs in Docker. Do not run `npm` or `node` on the host.
 
 ## Writing a post
 
-1. Create a folder `src/content/blog/<slug>/`. The folder name becomes the URL `/blog/<slug>/`.
+1. Create a folder `src/content/blog/<slug>/`. The folder name becomes the URL `/blog/<slug>/`, so use lowercase letters, digits and hyphens only.
 2. Add `index.md` to it:
 
    ```md
@@ -36,13 +36,13 @@ All Node tooling runs in Docker. Do not run `npm` or `node` on the host.
 4. Preview with `docker compose up`. Drafts show there with a `draft` label.
 5. To publish, remove `draft: true`, commit and push to `main`.
 
-Frontmatter rules: `title` (max 120 characters), `description` (max 200) and `pubDate` are required. Tags use lowercase letters and digits, with hyphens between words, such as `aws`, `k8s` or `site-reliability`. A mistake fails the build and names the file and field.
+Frontmatter rules: `title` (max 120 characters), `description` (max 200) and `pubDate` are required. Tags use lowercase letters and digits, with hyphens between words, such as `aws`, `k8s` or `site-reliability`. A mistake fails the build and names the file and field. To show an "updated" date on a post, add a line such as `updatedDate: 2026-12-15`.
 
 `src/content/blog/markdown-style-guide/` is a draft that shows every supported Markdown element.
 
 ## Site settings
 
-Name, tagline, author and social links are in `src/site.config.ts`. Colors and fonts are in `src/styles/tokens.css`. The site URL is in `astro.config.mjs` and `public/robots.txt`.
+Name, tagline, author and social links are in `src/site.config.ts`. Colors and font stacks are in `src/styles/tokens.css`; the font files themselves are imported at the top of `src/layouts/BaseLayout.astro`. The site URL is in `astro.config.mjs` and `public/robots.txt`.
 
 ## Deploying
 

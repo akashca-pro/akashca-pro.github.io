@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { formatDate, isoDate } from '../lib/format';
-import { readingTime } from '../lib/posts';
+import { postHref, readingTime, tagHref } from '../lib/posts';
 
 interface Props {
   post: CollectionEntry<'blog'>;
@@ -10,7 +10,7 @@ interface Props {
 
 const { post } = Astro.props;
 const { title, description, pubDate, tags, cover, coverAlt, draft } = post.data;
-const href = `/blog/${post.id}/`;
+const href = postHref(post.id);
 const firstTag = tags[0];
 ---
 
@@ -25,7 +25,7 @@ const firstTag = tags[0];
     }
   </a>
   <div class="body">
-    {firstTag && <a class="tag" href={`/tags/${firstTag}/`}>#{firstTag}</a>}
+    {firstTag && <a class="tag" href={tagHref(firstTag)}>#{firstTag}</a>}
     <h2><a href={href}>{title}</a></h2>
     <p class="muted description">{description}</p>
     <p class="mono muted">

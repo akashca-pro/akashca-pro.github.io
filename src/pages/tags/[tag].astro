@@ -3,13 +3,13 @@ import type { CollectionEntry } from 'astro:content';
 import PostGrid from '../../components/PostGrid.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getPosts } from '../../lib/get-posts';
-import { collectTags } from '../../lib/posts';
+import { collectTags, postsWithTag } from '../../lib/posts';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
   return collectTags(posts).map(({ tag }) => ({
     params: { tag },
-    props: { tag, posts: posts.filter((post) => post.data.tags.includes(tag)) },
+    props: { tag, posts: postsWithTag(posts, tag) },
   }));
 }
 

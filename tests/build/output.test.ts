@@ -29,7 +29,7 @@ interface SourcePost {
 function scalar(value: string): string {
   const trimmed = value.trim();
   const quoted = /^(['"])(.*?)\1/.exec(trimmed);
-  return quoted ? (quoted[2] ?? '') : trimmed.replace(/\s+#.*$/, '');
+  return quoted ? (quoted[2] ?? '') : trimmed.replace(/(^|\s)#.*$/, '');
 }
 
 /**
@@ -228,8 +228,11 @@ describe('tag pages', () => {
 });
 
 describe('static pages', () => {
-  it('has an about page', () => {
-    expect(read('about/index.html')).toContain(`<title>About · ${site.name}</title>`);
+  // Checks structure only, so rewriting the About page or its title never fails this.
+  it('has an about page with a title and one top-level heading', () => {
+    const html = read('about/index.html');
+    expect(html).toMatch(/<title>[^<]+<\/title>/);
+    expect([...html.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
   });
 
   it('has a 404 page that says so, links back and stays out of search engines', () => {

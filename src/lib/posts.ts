@@ -43,6 +43,11 @@ export function collectTags(posts: PostLike[]): TagCount[] {
     .sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
+/** The posts that carry a tag, in the order given. */
+export function postsWithTag<T extends PostLike>(posts: T[], tag: string): T[] {
+  return posts.filter((post) => post.data.tags.includes(tag));
+}
+
 /** Neighbours of a post in a list that is already sorted newest first. */
 export function adjacentPosts<T extends { id: string }>(
   sorted: T[],
@@ -67,4 +72,14 @@ export function chunk<T>(items: T[], size: number): T[][] {
 /** URL of a listing page. Page 1 is the home page. */
 export function pageHref(page: number): string {
   return page === 1 ? '/' : `/page/${page}/`;
+}
+
+/** URL of a post page. The id is the post's folder name. */
+export function postHref(id: string): string {
+  return `/blog/${id}/`;
+}
+
+/** URL of the page that lists the posts with a tag. */
+export function tagHref(tag: string): string {
+  return `/tags/${tag}/`;
 }

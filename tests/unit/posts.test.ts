@@ -5,8 +5,11 @@ import {
   collectTags,
   isPublished,
   pageHref,
+  postHref,
+  postsWithTag,
   readingTime,
   sortPosts,
+  tagHref,
   type PostLike,
 } from '../../src/lib/posts';
 
@@ -94,6 +97,23 @@ describe('collectTags', () => {
   });
 });
 
+describe('postsWithTag', () => {
+  const posts = [
+    post('a', '2026-03-01', { tags: ['aws', 'linux'] }),
+    post('b', '2026-02-01', { tags: ['linux'] }),
+    post('c', '2026-01-01', { tags: ['aws'] }),
+  ];
+
+  it('keeps the posts that carry the tag, in the order given', () => {
+    expect(postsWithTag(posts, 'aws').map((p) => p.id)).toEqual(['a', 'c']);
+  });
+
+  it('matches whole tags only and returns nothing for an unused tag', () => {
+    expect(postsWithTag(posts, 'lin')).toEqual([]);
+    expect(postsWithTag(posts, 'docker')).toEqual([]);
+  });
+});
+
 describe('adjacentPosts', () => {
   const sorted = [{ id: 'newest' }, { id: 'middle' }, { id: 'oldest' }];
 
@@ -144,5 +164,12 @@ describe('pageHref', () => {
   it('is /page/N/ for later pages', () => {
     expect(pageHref(2)).toBe('/page/2/');
     expect(pageHref(13)).toBe('/page/13/');
+  });
+});
+
+describe('postHref and tagHref', () => {
+  it('build the post and tag URLs, each with a trailing slash', () => {
+    expect(postHref('hello-world')).toBe('/blog/hello-world/');
+    expect(tagHref('site-reliability')).toBe('/tags/site-reliability/');
   });
 });
