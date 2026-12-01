@@ -3,6 +3,7 @@
 // fails if the two drift apart.
 
 export const MAX_COMMENT_LENGTH = 2000;
+export const MAX_COMMENT_LINES = 60;
 export const SECONDS_BETWEEN_COMMENTS = 30;
 /** The most comments one request may read. firestore.rules refuses a larger page. */
 export const COMMENTS_PER_REQUEST = 500;
@@ -31,15 +32,46 @@ export function resolveFirebaseConfig(config: FirebaseConfig, useEmulator: boole
 
 export type CommentCheck = { ok: true; text: string } | { ok: false; message: string };
 
-/** Trims a comment and checks it before it is sent. */
+const count = (value: number) => value.toLocaleString('en-US');
+
+/**
+ * Trims a comment and checks it before it is sent. Length is JavaScript's string length,
+ * which counts an emoji as two: never more generous than firestore.rules.
+ */
 export function checkComment(input: string): CommentCheck {
   const text = input.trim();
   if (text === '') return { ok: false, message: 'Write something first.' };
   if (text.length > MAX_COMMENT_LENGTH) {
-    const limit = MAX_COMMENT_LENGTH.toLocaleString('en-US');
-    return { ok: false, message: `A comment can be up to ${limit} characters. This one has ${text.length.toLocaleString('en-US')}.` };
+    return {
+      ok: false,
+      message: `A comment can be up to ${count(MAX_COMMENT_LENGTH)} characters. This one has ${count(text.length)}.`,
+    };
+  }
+  const lines = text.split('\n').length;
+  if (lines > MAX_COMMENT_LINES) {
+    return { ok: false, message: `A comment can be up to ${MAX_COMMENT_LINES} lines. This one has ${count(lines)}.` };
   }
   return { ok: true, text };
+}
+
+export type LoadPhase = 'loading' | 'ready' | 'failed';
+
+/**
+ * The line shown above the list of comments, or null for none. Only a load that
+ * finished can say there are no comments.
+ */
+export function listStatus(phase: LoadPhase, loaded: number): string | null {
+  if (phase === 'loading') return 'Loading comments…';
+  if (phase === 'failed') return 'Comments could not load. Please try again later.';
+  return loaded === 0 ? 'No comments yet.' : null;
+}
+
+/**
+ * The reader's own calendar day for a moment in time, as a date that formatDate()
+ * prints unchanged. A comment posted at 00:30 then shows today's date, not yesterday's.
+ */
+export function localDay(moment: Date): Date {
+  return new Date(Date.UTC(moment.getFullYear(), moment.getMonth(), moment.getDate()));
 }
 
 export interface Viewer {
@@ -51,6 +83,14 @@ export interface Viewer {
 /** Whether to show the viewer a delete link. firestore.rules has the final say. */
 export function canDelete(comment: { uid: string }, viewer: Viewer | null): boolean {
   return viewer !== null && (viewer.isAuthor || viewer.uid === comment.uid);
+}
+
+/**
+ * The accessible name of a comment's delete link. It starts with the visible word, so
+ * "click delete" works with voice control, and the position tells one person's comments apart.
+ */
+export function deleteLabel(position: number, total: number, name: string): string {
+  return `delete comment ${position} of ${total}, by ${name}`;
 }
 
 /**

@@ -2,6 +2,14 @@
 // The comments under a post. Google sign-in and storage are Firebase's; see "Comments"
 // in the README. This renders the empty section, and src/lib/comments-client.ts fills
 // it in the browser.
+//
+// Nothing here has an id: a heading in a post gets an id from its text ("## Comments"
+// becomes id="comments"), and the two must never collide.
+//
+// For screen readers and keyboards:
+// - the heading can take focus from code (tabindex -1): focus moves there after a delete;
+// - [data-announce] is read out when something happens, such as "Comment posted.";
+// - role="list" keeps the list a list after list-style: none.
 interface Props {
   /** The post's id, which is its folder name. Its comments are stored under it. */
   postId: string;
@@ -10,10 +18,11 @@ interface Props {
 const { postId } = Astro.props;
 ---
 
-<section id="comments" data-post-id={postId} aria-labelledby="comments-title">
-  <h2 id="comments-title">Comments</h2>
+<section class="post-comments" data-comments data-post-id={postId} aria-label="Comments">
+  <h2 data-heading tabindex="-1">Comments</h2>
   <p class="muted" data-status role="status" hidden></p>
-  <ol data-list></ol>
+  <p class="visually-hidden" data-announce role="status"></p>
+  <ol data-list role="list"></ol>
 
   <div class="signed-out" data-signed-out hidden>
     <button class="button" type="button" data-sign-in>sign in with Google to comment</button>
@@ -24,8 +33,10 @@ const { postId } = Astro.props;
   </div>
 
   <form data-form hidden>
-    <label class="visually-hidden" for="comment-text">Your comment</label>
-    <textarea id="comment-text" data-text rows="4" placeholder="Write a comment" required></textarea>
+    <label>
+      <span class="visually-hidden">Your comment</span>
+      <textarea data-text rows="4" placeholder="Write a comment" required></textarea>
+    </label>
     <p class="actions">
       <button class="button" type="submit" data-submit>post comment</button>
       <span class="who">
@@ -43,7 +54,7 @@ const { postId } = Astro.props;
 <script>
   // The comments code and the Firebase libraries are fetched only when the reader
   // gets near the section, so a post opens as fast as it would without comments.
-  const section = document.getElementById('comments');
+  const section = document.querySelector<HTMLElement>('[data-comments]');
   if (section) {
     const start = async () => {
       try {
@@ -75,77 +86,87 @@ const { postId } = Astro.props;
 </script>
 
 <style is:global>
-  /* Global, under #comments: the list is built in the browser, where scoped styles do not reach. */
-  #comments {
+  /* Global, under .post-comments: the list is built in the browser, where scoped styles do not reach. */
+  .post-comments {
     max-width: 720px;
     margin: 48px auto 0;
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
 
-  #comments h2 {
+  .post-comments h2 {
     margin-bottom: 12px;
     font-size: 1.15rem;
   }
 
-  #comments ol {
+  .post-comments ol {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  #comments li {
+  .post-comments li {
     padding: 14px 0;
     border-bottom: 1px solid var(--line);
   }
 
-  #comments .meta,
-  #comments .who {
+  /* A long name wraps instead of pushing the page sideways. */
+  .post-comments .meta,
+  .post-comments .who {
     font-family: var(--font-mono);
     font-size: 0.875rem;
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
-  #comments .name {
+  .post-comments .name {
     color: var(--fg);
     font-weight: 700;
   }
 
-  #comments .author-mark {
+  .post-comments .author-badge {
+    padding: 1px 6px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
     color: var(--accent);
   }
 
   /* A visitor's line breaks are kept, and a long word or link wraps. */
-  #comments .text {
+  .post-comments .text {
     margin-top: 4px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
-  #comments .signed-out,
-  #comments form {
+  .post-comments .signed-out,
+  .post-comments form {
     margin-top: 20px;
   }
 
-  #comments .note {
+  .post-comments .note {
     margin-top: 10px;
     font-size: 0.875rem;
     line-height: 1.6;
   }
 
-  #comments textarea {
+  .post-comments label {
+    display: block;
+  }
+
+  /* The border uses the muted text color: the line color is too faint to mark a field's edge. */
+  .post-comments textarea {
     display: block;
     width: 100%;
     padding: 10px 12px;
     background: var(--bg);
-    border: 1px solid var(--line);
+    border: 1px solid var(--muted);
     border-radius: 4px;
     color: var(--fg);
     font: inherit;
     resize: vertical;
   }
 
-  #comments .actions {
+  .post-comments .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -154,7 +175,7 @@ const { postId } = Astro.props;
   }
 
   /* A button that reads as a link, for small actions inside a line of text. */
-  #comments .text-button {
+  .post-comments .text-button {
     padding: 0;
     background: none;
     border: 0;
@@ -164,11 +185,11 @@ const { postId } = Astro.props;
     cursor: pointer;
   }
 
-  #comments .text-button:hover {
+  .post-comments .text-button:hover {
     color: var(--accent);
   }
 
-  #comments .problem {
+  .post-comments .problem {
     margin-top: 14px;
     padding-left: 10px;
     border-left: 3px solid var(--accent);

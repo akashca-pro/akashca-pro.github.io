@@ -23,10 +23,10 @@ export const site = {
      * project and are not secrets. While any of them is empty, posts show no comments.
      */
     firebase: {
-      apiKey: '',
-      authDomain: '',
-      projectId: '',
-      appId: '',
+      apiKey: 'AIzaSyB5UvV-CdjRnzh7KzFDZ7BazQ5Lp6La4bo',
+      authDomain: 'personalblog-6848b.firebaseapp.com',
+      projectId: 'personalblog-6848b',
+      appId: '1:838306039680:web:8b2687a22971f99b3da365',
     },
     /**
      * The Google account that is the blog's author: it can delete any comment, and its

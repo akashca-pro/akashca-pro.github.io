@@ -7,6 +7,7 @@ import {
   browserLocalPersistence,
   browserPopupRedirectResolver,
   connectAuthEmulator,
+  getIdTokenResult,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -35,13 +36,17 @@ import {
   canDelete,
   checkComment,
   COMMENTS_PER_REQUEST,
+  deleteLabel,
+  listStatus,
+  localDay,
   SECONDS_BETWEEN_COMMENTS,
   secondsUntilNextComment,
   signInProblem,
+  type LoadPhase,
   type Viewer,
 } from './comments';
 import { firebaseConfig, useEmulator } from './comments-config';
-import { formatDate, isoDate } from './format';
+import { formatDate } from './format';
 
 interface Comment {
   id: string;
@@ -69,7 +74,9 @@ export function mountComments(section: HTMLElement): void {
     if (!found) throw new Error(`The comments section has no [data-${name}] element.`);
     return found;
   };
+  const heading = part('heading');
   const status = part('status');
+  const announcer = part('announce');
   const list = part('list');
   const signedOut = part('signed-out');
   const signInButton = part<HTMLButtonElement>('sign-in');
@@ -96,19 +103,27 @@ export function mountComments(section: HTMLElement): void {
   let user: User | null = null;
   let viewer: Viewer | null = null;
   let loaded: Comment[] = [];
+  let phase: LoadPhase = 'loading';
   let lastPostedAt: number | null = null;
+  // True between a click on "sign in" or "sign out" and the change it causes, so the
+  // keyboard focus follows that change but is left alone when the page first loads.
+  let moveFocusOnAuthChange = false;
 
   const showProblem = (message: string | null) => {
     problem.textContent = message ?? '';
     problem.hidden = message === null;
   };
 
-  const showStatus = (message: string | null) => {
-    status.textContent = message ?? '';
-    status.hidden = message === null;
+  /** Tells a screen reader what just happened. Nothing is shown. */
+  const announce = (message: string) => {
+    // Emptied first, so the same message twice in a row is read twice.
+    announcer.textContent = '';
+    requestAnimationFrame(() => {
+      announcer.textContent = message;
+    });
   };
 
-  function item(comment: Comment): HTMLLIElement {
+  function item(comment: Comment, index: number): HTMLLIElement {
     const meta = document.createElement('p');
     meta.className = 'meta';
 
@@ -118,15 +133,20 @@ export function mountComments(section: HTMLElement): void {
     meta.append(name);
 
     if (comment.author) {
-      const mark = document.createElement('span');
-      mark.className = 'author-mark';
-      mark.textContent = 'author';
-      meta.append(' ', mark);
+      // A bordered badge: something a name that merely ends in "author" cannot imitate.
+      const badge = document.createElement('span');
+      badge.className = 'author-badge';
+      badge.textContent = 'author';
+      const spoken = document.createElement('span');
+      spoken.className = 'visually-hidden';
+      spoken.textContent = ' of this blog, verified';
+      badge.append(spoken);
+      meta.append(' ', badge);
     }
 
     const time = document.createElement('time');
-    time.dateTime = isoDate(comment.createdAt);
-    time.textContent = formatDate(comment.createdAt);
+    time.dateTime = comment.createdAt.toISOString();
+    time.textContent = formatDate(localDay(comment.createdAt));
     meta.append(' · ', time);
 
     if (canDelete(comment, viewer)) {
@@ -134,8 +154,7 @@ export function mountComments(section: HTMLElement): void {
       button.type = 'button';
       button.className = 'text-button';
       button.textContent = 'delete';
-      // Starts with the visible word, so "click delete" works with voice control.
-      button.setAttribute('aria-label', `delete comment by ${comment.name}`);
+      button.setAttribute('aria-label', deleteLabel(index + 1, loaded.length, comment.name));
       button.addEventListener('click', () => void remove(comment));
       meta.append(' · ', button);
     }
@@ -149,16 +168,21 @@ export function mountComments(section: HTMLElement): void {
     return li;
   }
 
-  function render(): void {
-    list.replaceChildren(...loaded.map(item));
-    showStatus(loaded.length === 0 ? 'No comments yet.' : null);
-  }
+  const renderList = () => list.replaceChildren(...loaded.map(item));
+
+  const renderStatus = () => {
+    const message = listStatus(phase, loaded.length);
+    status.textContent = message ?? '';
+    status.hidden = message === null;
+  };
 
   async function load(): Promise<void> {
     // Oldest first. A post with more than COMMENTS_PER_REQUEST comments shows the first ones only.
     const page = await getDocs(query(comments, orderBy('createdAt', 'asc'), limit(COMMENTS_PER_REQUEST)));
     loaded = page.docs.flatMap((snapshot) => toComment(snapshot.id, snapshot.data()) ?? []);
-    render();
+    phase = 'ready';
+    renderList();
+    renderStatus();
   }
 
   /** Reloads after a change that already went through, so a failure here is only a stale list. */
@@ -180,6 +204,9 @@ export function mountComments(section: HTMLElement): void {
       return;
     }
     await reload();
+    // The link that was clicked is gone with its comment, so focus goes somewhere that stays.
+    heading.focus();
+    announce('Comment deleted.');
   }
 
   signInButton.addEventListener('click', async () => {
@@ -187,9 +214,11 @@ export function mountComments(section: HTMLElement): void {
     const provider = new GoogleAuthProvider();
     // Always offer the account chooser, for people signed in to more than one Google account.
     provider.setCustomParameters({ prompt: 'select_account' });
+    moveFocusOnAuthChange = true;
     try {
       await signInWithPopup(auth, provider);
     } catch (error) {
+      moveFocusOnAuthChange = false;
       const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
       showProblem(signInProblem(code));
     }
@@ -197,12 +226,17 @@ export function mountComments(section: HTMLElement): void {
 
   signOutButton.addEventListener('click', () => {
     showProblem(null);
-    void signOut(auth);
+    moveFocusOnAuthChange = true;
+    signOut(auth).catch(() => {
+      moveFocusOnAuthChange = false;
+      showProblem('Signing out did not work. Please try again.');
+    });
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (user === null) return;
+    const poster = user;
     showProblem(null);
 
     const wait = secondsUntilNextComment(lastPostedAt, Date.now());
@@ -215,25 +249,34 @@ export function mountComments(section: HTMLElement): void {
       showProblem(check.message);
       return;
     }
-    const name = user.displayName ?? '';
-    if (name === '') {
-      showProblem('Your Google account has no name to show with a comment, so it cannot post one.');
-      return;
-    }
 
     submitButton.disabled = true;
     try {
-      // One write for both, as firestore.rules requires: the comment, and the time stamp
-      // that enforces the wait between comments.
+      // The name and the author mark come from the sign-in token, because that is what
+      // firestore.rules compares them with.
+      const token = await getIdTokenResult(poster);
+      const name = typeof token.claims.name === 'string' ? token.claims.name : '';
+      if (name === '') {
+        showProblem('Your Google account has no name to show with a comment, so it cannot post one.');
+        return;
+      }
+      const isAuthor =
+        token.signInProvider === 'google.com' &&
+        token.claims.email === site.comments.authorEmail &&
+        token.claims.email_verified === true;
+
+      // One write for both, as firestore.rules requires: the comment, and the record of
+      // it as this person's latest, which enforces the wait between comments.
+      const target = doc(comments);
       const batch = writeBatch(db);
-      batch.set(doc(comments), {
-        uid: user.uid,
+      batch.set(target, {
+        uid: poster.uid,
         name,
         text: check.text,
         createdAt: serverTimestamp(),
-        author: viewer?.isAuthor ?? false,
+        author: isAuthor,
       });
-      batch.set(doc(db, 'throttle', user.uid), { at: serverTimestamp() });
+      batch.set(doc(db, 'throttle', poster.uid), { at: serverTimestamp(), post: postId, comment: target.id });
       await batch.commit();
     } catch {
       showProblem(
@@ -246,6 +289,7 @@ export function mountComments(section: HTMLElement): void {
     lastPostedAt = Date.now();
     textarea.value = '';
     await reload();
+    announce('Comment posted.');
   });
 
   onAuthStateChanged(auth, (next) => {
@@ -257,10 +301,25 @@ export function mountComments(section: HTMLElement): void {
     signedOut.hidden = next !== null;
     form.hidden = next === null;
     userName.textContent = next?.displayName ?? '';
-    // Delete links depend on who is looking.
-    render();
+    // Delete links depend on who is looking. The status line does not, so it is left alone.
+    renderList();
+
+    if (moveFocusOnAuthChange) {
+      moveFocusOnAuthChange = false;
+      // The button that was clicked has just been hidden.
+      if (next) {
+        textarea.focus();
+        announce(`Signed in as ${next.displayName ?? 'yourself'}. You can write a comment.`);
+      } else {
+        signInButton.focus();
+        announce('Signed out.');
+      }
+    }
   });
 
-  showStatus('Loading comments…');
-  load().catch(() => showStatus('Comments could not load. Please try again later.'));
+  renderStatus();
+  load().catch(() => {
+    phase = 'failed';
+    renderStatus();
+  });
 }

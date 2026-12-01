@@ -49,22 +49,29 @@ The site name, description, author, role, contact email and social links are in 
 Each post has a comments section. Readers sign in with Google to comment. Firebase, on its free plan, handles the sign-in and stores the comments, so the blog still has no server of its own.
 
 - **Settings:** `comments` in `src/site.config.ts`. While the `firebase` values there are empty, posts show no comments section.
-- **What readers can do:** anyone can read. A signed-in reader can post plain text of up to 2,000 characters, once every 30 seconds, and delete their own comments. Nobody can edit a comment.
-- **Moderating:** sign in under any post with the author's Google account (`authorEmail` in the settings). A delete link then shows on every comment. You can also delete in the Firebase console under Firestore Database, in `posts/<post>/comments`.
+- **What readers can do:** anyone can read. A signed-in reader can post plain text of up to 2,000 characters and 60 lines, once every 30 seconds, and delete their own comments. Nobody can edit a comment.
+- **Names:** a comment shows the name on the reader's sign-in profile, which the reader controls, so a name does not prove who someone is. Your own comments carry a bordered "author" badge that only your verified Google address can get.
+- **Moderating:** sign in under any post with the author's Google account (`authorEmail` in the settings). A delete link then shows on every comment. You can also delete in the Firebase console under Firestore, in `posts/<post>/comments`.
 - **New comments:** nothing notifies you. Look under the posts or in the Firebase console.
 - **Emails:** the blog shows only a commenter's name. Their email address is visible to you in the Firebase console under Authentication.
+- **Long threads:** a post shows its oldest 500 comments. Later ones are stored but not shown.
 
-The rules for who may read and write are in `firestore.rules`, and Firebase enforces them on its side. Pushing to `main` does not publish them: after changing that file, run the rules tests, then paste the file into the Firebase console under Firestore Database, Rules, and publish.
+### The rules
+
+`firestore.rules` says who may read and write, and Firebase enforces it on its side. Two things to know:
+
+- **Pushing to `main` does not publish the rules.** After changing that file, run the rules tests, then paste the file into the Firebase console under Firestore, Rules, and publish. Nothing checks that the published rules match the file.
+- **The author's address is in two places:** `authorEmail` in `src/site.config.ts` and `isAuthor()` in `firestore.rules`. Change both, then publish the rules. A unit test fails if they differ.
 
 ### One-time Firebase setup
 
-Use the Google account that owns the blog.
+Use the Google account that owns the blog. If a menu has moved, the search box at the top of the console finds each product by name.
 
 1. At https://console.firebase.google.com create a project. Google Analytics is not needed.
-2. Under Build, Authentication, Sign-in method, enable Google.
+2. Under Security, Authentication, Sign-in method, enable Google.
 3. Under Authentication, Settings, Authorized domains, add `akashca-pro.github.io`.
-4. Under Build, Firestore Database, create a database: Standard edition, production mode.
-5. Under Firestore Database, Rules, replace the text with the contents of `firestore.rules` and publish.
+4. Under Databases & Storage, Firestore, create a database: Standard edition, the database ID left as `(default)`, production mode.
+5. Under Firestore, Rules, replace the text with the contents of `firestore.rules` and publish.
 6. Under Project settings, Your apps, add a Web app (without Hosting) and copy `apiKey`, `authDomain`, `projectId` and `appId` into `src/site.config.ts`. These identify the project and are not secrets.
 
 ### Working on comments
@@ -72,7 +79,9 @@ Use the Google account that owns the blog.
 | Command | What it does |
 |---|---|
 | `docker compose run --rm emulators npm run test:rules` | Tests `firestore.rules` against a local Firestore emulator. The first run builds the emulator image, which takes a few minutes. |
-| `$env:PUBLIC_COMMENTS_EMULATOR = 'true'; docker compose --profile emulators up` | Dev server plus local emulators. Comments then use a throwaway local database and a fake Google sign-in, never the real project. |
+| `docker compose up site-emulated` | Dev server plus local emulators, in place of `docker compose up`. Comments then use a throwaway local database and a fake Google sign-in, never the real project. |
+
+The rules tests are not part of `npm run verify`, so the deploy does not run them.
 
 ## Deploying
 

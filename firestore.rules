@@ -5,10 +5,10 @@ rules_version = '2';
 //
 // Data:
 //   posts/{postId}/comments/{commentId}  { uid, name, text, createdAt, author }
-//   throttle/{uid}                       { at }   when that person last commented
+//   throttle/{uid}                       { at, post, comment }  that person's latest comment
 //
 // After changing this file, run the rules tests (see README) and publish the new
-// rules in the Firebase console: Firestore Database, Rules.
+// rules in the Firebase console: Firestore, Rules.
 service cloud.firestore {
   match /databases/{database}/documents {
     // The blog's author. Google sign-in is the only way in, so Google has verified the address.
@@ -19,16 +19,14 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
-    function throttlePath() {
-      return /databases/$(database)/documents/throttle/$(request.auth.uid);
-    }
-
-    // One comment per 30 seconds: the write that adds a comment must also stamp the
-    // time in throttle/{uid}, and the previous stamp must be at least 30 seconds old.
-    function notTooSoon() {
-      return getAfter(throttlePath()).data.at == request.time
-        && (!exists(throttlePath())
-            || get(throttlePath()).data.at + duration.value(30, 's') <= request.time);
+    // The write that adds a comment must also record it, in throttle/{uid}, as that
+    // person's latest comment. The record names one comment, so one write cannot add
+    // several, and it can only be replaced after 30 seconds (see /throttle below).
+    function recordedAsLatest(postId, commentId) {
+      let latest = getAfter(/databases/$(database)/documents/throttle/$(request.auth.uid)).data;
+      return latest.at == request.time
+        && latest.post == postId
+        && latest.comment == commentId;
     }
 
     match /posts/{postId}/comments/{commentId} {
@@ -50,11 +48,12 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.trim().size() >= 1
         && request.resource.data.text.size() <= 2000
+        && request.resource.data.text.split('\n').size() <= 60
         // The server's clock, not the visitor's.
         && request.resource.data.createdAt == request.time
         // Only the author's own comments can carry the author mark.
         && request.resource.data.author == isAuthor()
-        && notTooSoon();
+        && recordedAsLatest(postId, commentId);
 
       // A comment is never edited.
       allow update: if false;
@@ -64,11 +63,24 @@ service cloud.firestore {
     }
 
     match /throttle/{uid} {
-      // Nobody reads or deletes a stamp. A person can only set their own, to now.
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['at'])
-        && request.resource.data.at == request.time;
+      // Nobody reads or deletes a record. A person can only write their own, dated now.
+      // The size limits also cap the length of a post id and a comment id.
+      function validRecord() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at', 'post', 'comment'])
+          && request.resource.data.keys().hasAll(['at', 'post', 'comment'])
+          && request.resource.data.at == request.time
+          && request.resource.data.post is string
+          && request.resource.data.post.size() <= 200
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() <= 100;
+      }
+
+      allow create: if validRecord();
+      // One comment per 30 seconds: the previous record must be that old before it is replaced.
+      allow update: if validRecord()
+        && resource.data.at + duration.value(30, 's') <= request.time;
     }
   }
 }

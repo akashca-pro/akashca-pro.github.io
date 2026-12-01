@@ -305,38 +305,77 @@ describe('comments', () => {
   const useEmulator = process.env.PUBLIC_COMMENTS_EMULATOR === 'true';
   const commentsOn = resolveFirebaseConfig(site.comments.firebase, useEmulator) !== null;
   const isPostPage = (file: string) => /^blog\/[^/]+\/index\.html$/.test(file);
+  // The section's opening tag. A post cannot contain it: Markdown shows HTML in code as
+  // text, and a heading called "Comments" gets an id, not this class.
+  const SECTION = '<section class="post-comments"';
+  // "identitytoolkit" is the address of Google's sign-in service, so it marks the Firebase code.
+  const firebaseChunks = () =>
+    siteFiles().filter((file) => file.endsWith('.js') && read(file).includes('identitytoolkit'));
+
+  /** The scripts a page loads straight away, with everything they import statically. */
+  function eagerScripts(html: string): string[] {
+    const found = new Set<string>();
+    const visit = (file: string) => {
+      if (found.has(file) || !exists(file)) return;
+      found.add(file);
+      const folder = file.slice(0, file.lastIndexOf('/') + 1);
+      // `import x from "./a.js"`, `import "./a.js"` and `export ... from "./a.js"`, but not `import("./a.js")`.
+      for (const match of read(file).matchAll(/(?:\bfrom|\bimport)\s*["'](\.[^"']+)["']/g)) {
+        visit(join('/', folder, match[1] ?? '').split(sep).join('/').replace(/^\//, ''));
+      }
+    };
+    for (const match of html.matchAll(/<(?:script|link)[^>]+(?:src|href)="\/([^"]+\.js)"/g)) visit(match[1] ?? '');
+    return [...found];
+  }
 
   it('puts a comments section under every post exactly when a Firebase project is set', () => {
     for (const post of published) {
       const html = postHtml(post);
-      expect(html.includes('id="comments"'), post.id).toBe(commentsOn);
+      expect(html.includes(SECTION), post.id).toBe(commentsOn);
       if (commentsOn) expect(html, post.id).toContain(`data-post-id="${post.id}"`);
     }
   });
 
   it('has no comments section on any other page', () => {
     const others = siteFiles().filter((file) => file.endsWith('.html') && !isPostPage(file));
-    expect(others.filter((file) => read(file).includes('id="comments"'))).toEqual([]);
+    expect(others.filter((file) => read(file).includes(SECTION))).toEqual([]);
   });
 
   it('keeps the comments section outside the part of the post that search indexes', () => {
     if (!commentsOn) return;
     for (const post of published) {
       const html = postHtml(post);
-      expect(html.indexOf('id="comments"'), post.id).toBeGreaterThan(html.indexOf('</article>'));
+      expect(html.indexOf(SECTION), post.id).toBeGreaterThan(html.lastIndexOf('</article>'));
+    }
+  });
+
+  it('gives the section no id, so a post heading can never collide with it', () => {
+    if (!commentsOn) return;
+    for (const post of published) {
+      const html = postHtml(post);
+      const section = html.slice(html.indexOf(SECTION), html.indexOf('</section>', html.indexOf(SECTION)));
+      expect(section, post.id).not.toMatch(/\sid="/);
     }
   });
 
   it('loads the Firebase code only on demand, never with the page', () => {
-    // "identitytoolkit" is the address of Google's sign-in service, so it marks the Firebase code.
-    const firebaseChunks = siteFiles().filter((file) => file.endsWith('.js') && read(file).includes('identitytoolkit'));
-    if (commentsOn) expect(firebaseChunks.length).toBeGreaterThan(0);
-    const pages = siteFiles().filter((file) => file.endsWith('.html'));
-    for (const page of pages) {
-      // What the page itself asks the browser to fetch. A dynamic import() is not among them.
-      const fetched = [...read(page).matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((match) => match[1] ?? '');
-      const eager = firebaseChunks.filter((chunk) => fetched.some((url) => url.endsWith(chunk)));
-      expect(eager, page).toEqual([]);
+    const chunks = firebaseChunks();
+    if (commentsOn) expect(chunks.length).toBeGreaterThan(0);
+    for (const page of siteFiles().filter((file) => file.endsWith('.html'))) {
+      const eager = eagerScripts(read(page));
+      expect(eager.filter((file) => chunks.includes(file)), page).toEqual([]);
+    }
+  });
+
+  it('waits for the reader to get near the comments before fetching that code', () => {
+    if (!commentsOn) return;
+    const chunks = firebaseChunks();
+    for (const post of published) {
+      const eager = eagerScripts(postHtml(post)).map((file) => read(file));
+      // The script that comes with the page holds the gate and the on-demand import.
+      const loader = eager.find((source) => chunks.some((chunk) => source.includes(chunk.split('/').pop() ?? chunk)));
+      expect(loader, post.id).toBeDefined();
+      expect(loader, post.id).toContain('IntersectionObserver');
     }
   });
 });

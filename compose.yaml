@@ -21,16 +21,26 @@ services:
       # File-change events do not cross from Windows into the container, so the
       # dev server polls for changes instead. Read in astro.config.mjs.
       WATCH_POLLING: "true"
-      # Set to "true" on the host to point comments at the emulators below instead
-      # of the real Firebase project. Read in src/lib/comments/config.ts.
-      PUBLIC_COMMENTS_EMULATOR: ${PUBLIC_COMMENTS_EMULATOR:-}
     command: npm run dev -- --host 0.0.0.0
 
+  # The same dev server, with comments pointed at the emulators below instead of the
+  # real Firebase project. Uses the same port as `site`, so run one or the other.
+  #
+  #   docker compose up site-emulated
+  site-emulated:
+    extends:
+      service: site
+    profiles: [emulators]
+    environment:
+      # Read in src/lib/comments-config.ts.
+      PUBLIC_COMMENTS_EMULATOR: "true"
+    depends_on:
+      - emulators
+
   # Firebase emulators: a local stand-in for Google sign-in and the comments database.
-  # Only started when asked for by name or with `--profile emulators`.
+  # Not started by a plain `docker compose up`.
   #
   #   docker compose run --rm emulators npm run test:rules   test firestore.rules
-  #   docker compose --profile emulators up                  dev server plus emulators
   emulators:
     profiles: [emulators]
     build:
