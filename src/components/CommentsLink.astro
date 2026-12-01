@@ -1,0 +1,47 @@
+---
+// The link under a post's title that jumps to the comments and says how many there are.
+// It starts as the plain word "comments", which is what stays without JavaScript or if
+// the count cannot be fetched.
+import { COMMENTS_ANCHOR } from '../lib/comments';
+
+interface Props {
+  /** The post's id, which is its folder name. Its comments are stored under it. */
+  postId: string;
+}
+
+const { postId } = Astro.props;
+---
+
+<a class="comments-link" href={`#${COMMENTS_ANCHOR}`} data-comments-link data-post-id={postId}>comments</a>
+
+<script>
+  // One small request straight to the database's web API. The Firebase libraries are
+  // not needed for a count, so they still load only when the reader reaches the comments.
+  import { commentCountRequest, countLabel, readCommentCount } from '../lib/comments';
+  import { firebaseConfig, useEmulator } from '../lib/comments-config';
+
+  const link = document.querySelector<HTMLAnchorElement>('[data-comments-link]');
+  const postId = link?.dataset.postId;
+  if (link && postId && firebaseConfig !== null) {
+    const { url, body } = commentCountRequest(firebaseConfig, useEmulator, postId);
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((reply) => {
+        const total = readCommentCount(reply);
+        // Once the comments themselves have loaded, their own count is the newer one.
+        if (total !== null && link.dataset.counted !== 'list') link.textContent = countLabel(total);
+      })
+      .catch(() => {
+        // The link still works; it just keeps the plain word.
+      });
+  }
+</script>
+
+<style>
+  /* A link inside a line of plain text needs more than color to look like one. */
+  .comments-link {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+</style>

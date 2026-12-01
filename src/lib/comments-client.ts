@@ -36,7 +36,10 @@ import {
   canDelete,
   checkComment,
   COMMENTS_PER_REQUEST,
+  countLabel,
   deleteLabel,
+  EMULATOR_AUTH_URL,
+  EMULATOR_FIRESTORE,
   listStatus,
   localDay,
   SECONDS_BETWEEN_COMMENTS,
@@ -95,10 +98,12 @@ export function mountComments(section: HTMLElement): void {
   });
   const db = getFirestore(app);
   if (useEmulator) {
-    connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
-    connectFirestoreEmulator(db, 'localhost', 8085);
+    connectAuthEmulator(auth, EMULATOR_AUTH_URL, { disableWarnings: true });
+    connectFirestoreEmulator(db, EMULATOR_FIRESTORE.host, EMULATOR_FIRESTORE.port);
   }
   const comments = collection(db, 'posts', postId, 'comments');
+  // The link under the post's title that says how many comments there are (CommentsLink.astro).
+  const countLink = document.querySelector<HTMLElement>('[data-comments-link]');
 
   let user: User | null = null;
   let viewer: Viewer | null = null;
@@ -183,6 +188,11 @@ export function mountComments(section: HTMLElement): void {
     phase = 'ready';
     renderList();
     renderStatus();
+    if (countLink) {
+      // Keeps the count under the title in step with the list, also after a post or a delete.
+      countLink.textContent = countLabel(loaded.length);
+      countLink.dataset.counted = 'list';
+    }
   }
 
   /** Reloads after a change that already went through, so a failure here is only a stale list. */

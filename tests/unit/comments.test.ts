@@ -3,13 +3,17 @@ import { describe, expect, it } from 'vitest';
 import {
   canDelete,
   checkComment,
+  commentCountRequest,
+  COMMENTS_ANCHOR,
   COMMENTS_PER_REQUEST,
+  countLabel,
   deleteLabel,
   EMULATOR_CONFIG,
   listStatus,
   localDay,
   MAX_COMMENT_LENGTH,
   MAX_COMMENT_LINES,
+  readCommentCount,
   resolveFirebaseConfig,
   SECONDS_BETWEEN_COMMENTS,
   secondsUntilNextComment,
@@ -104,6 +108,75 @@ describe('localDay', () => {
   it('gives the reader’s own calendar day just after and just before midnight', () => {
     expect(formatDate(localDay(new Date(2026, 11, 2, 0, 30)))).toBe('02 Dec 2026');
     expect(formatDate(localDay(new Date(2026, 11, 2, 23, 30)))).toBe('02 Dec 2026');
+  });
+});
+
+describe('countLabel', () => {
+  it('invites the first comment when there are none', () => {
+    expect(countLabel(0)).toBe('add a comment');
+  });
+
+  it('says how many there are, in the singular for one', () => {
+    expect(countLabel(1)).toBe('1 comment');
+    expect(countLabel(2)).toBe('2 comments');
+    expect(countLabel(499)).toBe('499 comments');
+  });
+
+  it('says "or more" at the most one request can count', () => {
+    expect(countLabel(COMMENTS_PER_REQUEST)).toBe('500+ comments');
+    expect(countLabel(COMMENTS_PER_REQUEST + 100)).toBe('500+ comments');
+  });
+});
+
+describe('commentCountRequest', () => {
+  const project = { apiKey: 'k&y', authDomain: 'p.firebaseapp.com', projectId: 'my-project', appId: 'app' };
+
+  it('asks the real database for the project that is set', () => {
+    const { url } = commentCountRequest(project, false, 'hello-world');
+    expect(url).toBe(
+      'https://firestore.googleapis.com/v1/projects/my-project/databases/(default)/documents/posts/hello-world:runAggregationQuery?key=k%26y',
+    );
+  });
+
+  it('asks the local emulator in an emulator build', () => {
+    const { url } = commentCountRequest(EMULATOR_CONFIG, true, 'hello-world');
+    expect(url.startsWith('http://localhost:8085/v1/projects/demo-blog/')).toBe(true);
+  });
+
+  // firestore.rules refuses a request that does not say how many comments it may cover.
+  it('counts the post’s comments, up to the most the rules allow in one request', () => {
+    const { body } = commentCountRequest(project, false, 'hello-world');
+    expect(JSON.parse(body)).toEqual({
+      structuredAggregationQuery: {
+        structuredQuery: { from: [{ collectionId: 'comments' }], limit: COMMENTS_PER_REQUEST },
+        aggregations: [{ alias: 'total', count: {} }],
+      },
+    });
+  });
+});
+
+describe('readCommentCount', () => {
+  const reply = (value: unknown) => [{ result: { aggregateFields: { total: { integerValue: value } } }, readTime: 'x' }];
+
+  it('reads the number from the database’s reply', () => {
+    expect(readCommentCount(reply('3'))).toBe(3);
+    expect(readCommentCount(reply('0'))).toBe(0);
+  });
+
+  it('gives null for anything that is not such a reply', () => {
+    expect(readCommentCount(reply('many'))).toBeNull();
+    expect(readCommentCount(reply(-1))).toBeNull();
+    expect(readCommentCount([{ error: { code: 403 } }])).toBeNull();
+    expect(readCommentCount([])).toBeNull();
+    expect(readCommentCount(null)).toBeNull();
+    expect(readCommentCount('3')).toBeNull();
+  });
+});
+
+describe('COMMENTS_ANCHOR', () => {
+  // A heading's id is its text in lowercase with punctuation removed, so it never has a dot.
+  it('contains a dot, which no post heading id can', () => {
+    expect(COMMENTS_ANCHOR).toContain('.');
   });
 });
 

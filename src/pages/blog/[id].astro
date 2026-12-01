@@ -2,6 +2,7 @@
 import { getImage, Image } from 'astro:assets';
 import { render, type CollectionEntry } from 'astro:content';
 import Comments from '../../components/Comments.astro';
+import CommentsLink from '../../components/CommentsLink.astro';
 import TagList from '../../components/TagList.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { firebaseConfig } from '../../lib/comments-config';
@@ -53,6 +54,14 @@ const ogImage = cover
           )
         }
         {draft && <span class="draft"> · draft</span>}
+        {
+          firebaseConfig !== null && (
+            <span>
+              {' '}
+              · <CommentsLink postId={post.id} />
+            </span>
+          )
+        }
       </p>
       {
         cover && (

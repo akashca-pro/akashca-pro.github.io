@@ -23,11 +23,62 @@ export const EMULATOR_CONFIG: FirebaseConfig = {
   appId: 'demo-app',
 };
 
+/** Where the local emulators listen. The ports are set in firebase.json. */
+export const EMULATOR_AUTH_URL = 'http://localhost:9099';
+export const EMULATOR_FIRESTORE = { host: 'localhost', port: 8085 };
+
 /** The Firebase project comments use, or null when comments are off. */
 export function resolveFirebaseConfig(config: FirebaseConfig, useEmulator: boolean): FirebaseConfig | null {
   if (useEmulator) return EMULATOR_CONFIG;
   const complete = Object.values(config).every((value) => value !== '');
   return complete ? config : null;
+}
+
+/**
+ * The id of the comments section, which the link under a post's title jumps to. A post
+ * heading gets an id from its text, lowercased and without punctuation, so the dot here
+ * means no heading can ever have the same id.
+ */
+export const COMMENTS_ANCHOR = 'post.comments';
+
+/** The text of the link under a post's title that jumps to the comments. */
+export function countLabel(total: number): string {
+  if (total <= 0) return 'add a comment';
+  if (total >= COMMENTS_PER_REQUEST) return `${COMMENTS_PER_REQUEST}+ comments`;
+  return total === 1 ? '1 comment' : `${total} comments`;
+}
+
+/**
+ * The request that asks the database how many comments a post has. It goes straight to
+ * Firestore's web API, so the count needs none of the Firebase libraries.
+ */
+export function commentCountRequest(
+  config: FirebaseConfig,
+  useEmulator: boolean,
+  postId: string,
+): { url: string; body: string } {
+  const origin = useEmulator
+    ? `http://${EMULATOR_FIRESTORE.host}:${EMULATOR_FIRESTORE.port}`
+    : 'https://firestore.googleapis.com';
+  const post = `projects/${config.projectId}/databases/(default)/documents/posts/${encodeURIComponent(postId)}`;
+  return {
+    url: `${origin}/v1/${post}:runAggregationQuery?key=${encodeURIComponent(config.apiKey)}`,
+    body: JSON.stringify({
+      structuredAggregationQuery: {
+        // firestore.rules refuses a request that does not say how many comments it may cover.
+        structuredQuery: { from: [{ collectionId: 'comments' }], limit: COMMENTS_PER_REQUEST },
+        aggregations: [{ alias: 'total', count: {} }],
+      },
+    }),
+  };
+}
+
+/** The number in the database's reply to commentCountRequest(), or null if it is not such a reply. */
+export function readCommentCount(reply: unknown): number | null {
+  if (!Array.isArray(reply)) return null;
+  const value: unknown = reply[0]?.result?.aggregateFields?.total?.integerValue;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+  return Number(value);
 }
 
 export type CommentCheck = { ok: true; text: string } | { ok: false; message: string };

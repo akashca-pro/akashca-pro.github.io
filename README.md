@@ -49,6 +49,7 @@ The site name, description, author, role, contact email and social links are in 
 Each post has a comments section. Readers sign in with Google to comment. Firebase, on its free plan, handles the sign-in and stores the comments, so the blog still has no server of its own.
 
 - **Settings:** `comments` in `src/site.config.ts`. While the `firebase` values there are empty, posts show no comments section.
+- **Finding them:** under each post's title, next to the date, a link says how many comments the post has ("3 comments", or "add a comment") and jumps to them at the end of the post.
 - **What readers can do:** anyone can read. A signed-in reader can post plain text of up to 2,000 characters and 60 lines, once every 30 seconds, and delete their own comments. Nobody can edit a comment.
 - **Names:** a comment shows the name on the reader's sign-in profile, which the reader controls, so a name does not prove who someone is. Your own comments carry a bordered "author" badge that only your verified Google address can get.
 - **Moderating:** sign in under any post with the author's Google account (`authorEmail` in the settings). A delete link then shows on every comment. You can also delete in the Firebase console under Firestore, in `posts/<post>/comments`.

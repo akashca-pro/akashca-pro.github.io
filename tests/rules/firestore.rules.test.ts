@@ -13,6 +13,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -146,6 +147,19 @@ describe('reading comments', () => {
     await assertSucceeds(getDoc(doc(db, 'posts', POST, 'comments', 'c1')));
     const page = await assertSucceeds(getDocs(query(collection(db, 'posts', POST, 'comments'), limit(500))));
     expect(page.size).toBe(1);
+  });
+
+  // The link under a post's title asks for this count.
+  it('lets a visitor count a post’s comments, under the same limit', async () => {
+    await seedComment('c1', alice);
+    await seedComment('c2', bob);
+    const db = asVisitor();
+    const counted = await assertSucceeds(
+      getCountFromServer(query(collection(db, 'posts', POST, 'comments'), limit(500))),
+    );
+    expect(counted.data().count).toBe(2);
+    await assertFails(getCountFromServer(collection(db, 'posts', POST, 'comments')));
+    await assertFails(getCountFromServer(query(collection(db, 'posts', POST, 'comments'), limit(501))));
   });
 
   it('refuses a list request with no limit or a limit above 500', async () => {

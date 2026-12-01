@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import config from '../../astro.config.mjs';
-import { resolveFirebaseConfig } from '../../src/lib/comments';
+import { COMMENTS_ANCHOR, resolveFirebaseConfig } from '../../src/lib/comments';
 import { formatDate } from '../../src/lib/format';
 import { adjacentPosts, chunk, collectTags, sortPosts } from '../../src/lib/posts';
 import { site } from '../../src/site.config';
@@ -349,12 +349,23 @@ describe('comments', () => {
     }
   });
 
-  it('gives the section no id, so a post heading can never collide with it', () => {
+  // A heading's id is made from its text and never has a dot; COMMENTS_ANCHOR does.
+  it('gives the section an id no post heading can have, and nothing inside it an id', () => {
     if (!commentsOn) return;
     for (const post of published) {
       const html = postHtml(post);
       const section = html.slice(html.indexOf(SECTION), html.indexOf('</section>', html.indexOf(SECTION)));
-      expect(section, post.id).not.toMatch(/\sid="/);
+      const ids = [...section.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1]);
+      expect(ids, post.id).toEqual([COMMENTS_ANCHOR]);
+    }
+  });
+
+  it('links to the comments from under the title of every post, exactly when they are on', () => {
+    for (const post of published) {
+      const html = postHtml(post);
+      const start = html.indexOf('<article');
+      const header = html.slice(start, html.indexOf('</header>', start));
+      expect(header.includes(`href="#${COMMENTS_ANCHOR}"`), post.id).toBe(commentsOn);
     }
   });
 

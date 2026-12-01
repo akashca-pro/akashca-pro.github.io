@@ -3,13 +3,16 @@
 // in the README. This renders the empty section, and src/lib/comments-client.ts fills
 // it in the browser.
 //
-// Nothing here has an id: a heading in a post gets an id from its text ("## Comments"
-// becomes id="comments"), and the two must never collide.
+// The section's id is COMMENTS_ANCHOR, which no post heading can have (see where it is
+// defined). Nothing else here has an id: a heading in a post gets an id from its text
+// ("## Comments" becomes id="comments"), and the two must never collide.
 //
 // For screen readers and keyboards:
 // - the heading can take focus from code (tabindex -1): focus moves there after a delete;
 // - [data-announce] is read out when something happens, such as "Comment posted.";
 // - role="list" keeps the list a list after list-style: none.
+import { COMMENTS_ANCHOR } from '../lib/comments';
+
 interface Props {
   /** The post's id, which is its folder name. Its comments are stored under it. */
   postId: string;
@@ -18,7 +21,7 @@ interface Props {
 const { postId } = Astro.props;
 ---
 
-<section class="post-comments" data-comments data-post-id={postId} aria-label="Comments">
+<section class="post-comments" id={COMMENTS_ANCHOR} data-comments data-post-id={postId} aria-label="Comments">
   <h2 data-heading tabindex="-1">Comments</h2>
   <p class="muted" data-status role="status" hidden></p>
   <p class="visually-hidden" data-announce role="status"></p>
@@ -92,6 +95,8 @@ const { postId } = Astro.props;
     margin: 48px auto 0;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+    /* A little air above the section when the link under the title jumps here. */
+    scroll-margin-top: 16px;
   }
 
   .post-comments h2 {
