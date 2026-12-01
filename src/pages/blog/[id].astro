@@ -1,8 +1,10 @@
 ---
 import { getImage, Image } from 'astro:assets';
 import { render, type CollectionEntry } from 'astro:content';
+import Comments from '../../components/Comments.astro';
 import TagList from '../../components/TagList.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { firebaseConfig } from '../../lib/comments-config';
 import { formatDate, isoDate } from '../../lib/format';
 import { getPosts } from '../../lib/get-posts';
 import { adjacentPosts, postHref, readingTime } from '../../lib/posts';
@@ -81,6 +83,8 @@ const ogImage = cover
       </nav>
     )
   }
+
+  {firebaseConfig !== null && <Comments postId={post.id} />}
 </BaseLayout>
 
 <style>

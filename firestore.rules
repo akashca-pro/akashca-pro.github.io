@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Who may read and write the blog's comments. Firebase enforces these on its side,
+// so they hold even if someone bypasses the page and calls the database directly.
+//
+// Data:
+//   posts/{postId}/comments/{commentId}  { uid, name, text, createdAt, author }
+//   throttle/{uid}                       { at }   when that person last commented
+//
+// After changing this file, run the rules tests (see README) and publish the new
+// rules in the Firebase console: Firestore Database, Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The blog's author. Google sign-in is the only way in, so Google has verified the address.
+    function isAuthor() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email == 'akashca656@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function throttlePath() {
+      return /databases/$(database)/documents/throttle/$(request.auth.uid);
+    }
+
+    // One comment per 30 seconds: the write that adds a comment must also stamp the
+    // time in throttle/{uid}, and the previous stamp must be at least 30 seconds old.
+    function notTooSoon() {
+      return getAfter(throttlePath()).data.at == request.time
+        && (!exists(throttlePath())
+            || get(throttlePath()).data.at + duration.value(30, 's') <= request.time);
+    }
+
+    match /posts/{postId}/comments/{commentId} {
+      allow get: if true;
+      // A page of comments at a time, so one request cannot read without limit.
+      allow list: if request.query.limit <= 500;
+
+      allow create: if request.auth != null
+        // The post's folder name, which is also its URL.
+        && postId.matches('[a-z0-9]+(-[a-z0-9]+)*')
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'author'])
+        && request.resource.data.keys().hasAll(['uid', 'name', 'text', 'createdAt', 'author'])
+        && request.resource.data.uid == request.auth.uid
+        // The name on the comment is the name on the person's sign-in profile.
+        && request.resource.data.name is string
+        && request.resource.data.name == request.auth.token.name
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.text is string
+        && request.resource.data.text.trim().size() >= 1
+        && request.resource.data.text.size() <= 2000
+        // The server's clock, not the visitor's.
+        && request.resource.data.createdAt == request.time
+        // Only the author's own comments can carry the author mark.
+        && request.resource.data.author == isAuthor()
+        && notTooSoon();
+
+      // A comment is never edited.
+      allow update: if false;
+
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || isAuthor());
+    }
+
+    match /throttle/{uid} {
+      // Nobody reads or deletes a stamp. A person can only set their own, to now.
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+  }
+}

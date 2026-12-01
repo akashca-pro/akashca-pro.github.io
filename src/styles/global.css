@@ -83,6 +83,31 @@ button {
   font-size: 1.6rem;
 }
 
+/* A filled button for the main action in a section. Works on a link and on a button. */
+.button {
+  display: inline-block;
+  padding: 6px 14px;
+  background: var(--fg);
+  border: 1px solid var(--fg);
+  border-radius: 4px;
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Sets the text color too: the site-wide link hover color would match this background. */
+.button:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* For text a screen reader should read but the page should not show. */
 .visually-hidden {
   position: absolute;

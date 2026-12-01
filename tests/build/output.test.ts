@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import config from '../../astro.config.mjs';
+import { resolveFirebaseConfig } from '../../src/lib/comments';
 import { formatDate } from '../../src/lib/format';
 import { adjacentPosts, chunk, collectTags, sortPosts } from '../../src/lib/posts';
 import { site } from '../../src/site.config';
@@ -296,6 +297,47 @@ describe('feeds', () => {
   it('has a sitemap that robots.txt points to', () => {
     expect(exists('sitemap-index.xml')).toBe(true);
     expect(read('robots.txt')).toContain(`Sitemap: ${origin}/sitemap-index.xml`);
+  });
+});
+
+describe('comments', () => {
+  // The same decision src/lib/comments-config.ts makes for the build under test.
+  const useEmulator = process.env.PUBLIC_COMMENTS_EMULATOR === 'true';
+  const commentsOn = resolveFirebaseConfig(site.comments.firebase, useEmulator) !== null;
+  const isPostPage = (file: string) => /^blog\/[^/]+\/index\.html$/.test(file);
+
+  it('puts a comments section under every post exactly when a Firebase project is set', () => {
+    for (const post of published) {
+      const html = postHtml(post);
+      expect(html.includes('id="comments"'), post.id).toBe(commentsOn);
+      if (commentsOn) expect(html, post.id).toContain(`data-post-id="${post.id}"`);
+    }
+  });
+
+  it('has no comments section on any other page', () => {
+    const others = siteFiles().filter((file) => file.endsWith('.html') && !isPostPage(file));
+    expect(others.filter((file) => read(file).includes('id="comments"'))).toEqual([]);
+  });
+
+  it('keeps the comments section outside the part of the post that search indexes', () => {
+    if (!commentsOn) return;
+    for (const post of published) {
+      const html = postHtml(post);
+      expect(html.indexOf('id="comments"'), post.id).toBeGreaterThan(html.indexOf('</article>'));
+    }
+  });
+
+  it('loads the Firebase code only on demand, never with the page', () => {
+    // "identitytoolkit" is the address of Google's sign-in service, so it marks the Firebase code.
+    const firebaseChunks = siteFiles().filter((file) => file.endsWith('.js') && read(file).includes('identitytoolkit'));
+    if (commentsOn) expect(firebaseChunks.length).toBeGreaterThan(0);
+    const pages = siteFiles().filter((file) => file.endsWith('.html'));
+    for (const page of pages) {
+      // What the page itself asks the browser to fetch. A dynamic import() is not among them.
+      const fetched = [...read(page).matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map((match) => match[1] ?? '');
+      const eager = firebaseChunks.filter((chunk) => fetched.some((url) => url.endsWith(chunk)));
+      expect(eager, page).toEqual([]);
+    }
   });
 });
 

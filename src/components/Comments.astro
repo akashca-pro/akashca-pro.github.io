@@ -1,0 +1,176 @@
+---
+// The comments under a post. Google sign-in and storage are Firebase's; see "Comments"
+// in the README. This renders the empty section, and src/lib/comments-client.ts fills
+// it in the browser.
+interface Props {
+  /** The post's id, which is its folder name. Its comments are stored under it. */
+  postId: string;
+}
+
+const { postId } = Astro.props;
+---
+
+<section id="comments" data-post-id={postId} aria-labelledby="comments-title">
+  <h2 id="comments-title">Comments</h2>
+  <p class="muted" data-status role="status" hidden></p>
+  <ol data-list></ol>
+
+  <div class="signed-out" data-signed-out hidden>
+    <button class="button" type="button" data-sign-in>sign in with Google to comment</button>
+    <p class="note muted">
+      Only your name is shown with your comment. Signing in also lets the author of this blog see your email
+      address.
+    </p>
+  </div>
+
+  <form data-form hidden>
+    <label class="visually-hidden" for="comment-text">Your comment</label>
+    <textarea id="comment-text" data-text rows="4" placeholder="Write a comment" required></textarea>
+    <p class="actions">
+      <button class="button" type="submit" data-submit>post comment</button>
+      <span class="who">
+        signed in as <span data-user></span>{' · '}<button class="text-button" type="button" data-sign-out>
+          sign out
+        </button>
+      </span>
+    </p>
+  </form>
+
+  <p class="problem" data-error role="alert" hidden></p>
+  <noscript><p class="muted">Comments need JavaScript.</p></noscript>
+</section>
+
+<script>
+  // The comments code and the Firebase libraries are fetched only when the reader
+  // gets near the section, so a post opens as fast as it would without comments.
+  const section = document.getElementById('comments');
+  if (section) {
+    const start = async () => {
+      try {
+        const { mountComments } = await import('../lib/comments-client');
+        mountComments(section);
+      } catch {
+        const status = section.querySelector<HTMLElement>('[data-status]');
+        if (status) {
+          status.textContent = 'Comments could not load. Please try again later.';
+          status.hidden = false;
+        }
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            void start();
+          }
+        },
+        { rootMargin: '600px' },
+      );
+      observer.observe(section);
+    } else {
+      void start();
+    }
+  }
+</script>
+
+<style is:global>
+  /* Global, under #comments: the list is built in the browser, where scoped styles do not reach. */
+  #comments {
+    max-width: 720px;
+    margin: 48px auto 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  #comments h2 {
+    margin-bottom: 12px;
+    font-size: 1.15rem;
+  }
+
+  #comments ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #comments li {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #comments .meta,
+  #comments .who {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  #comments .name {
+    color: var(--fg);
+    font-weight: 700;
+  }
+
+  #comments .author-mark {
+    color: var(--accent);
+  }
+
+  /* A visitor's line breaks are kept, and a long word or link wraps. */
+  #comments .text {
+    margin-top: 4px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #comments .signed-out,
+  #comments form {
+    margin-top: 20px;
+  }
+
+  #comments .note {
+    margin-top: 10px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  #comments textarea {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--fg);
+    font: inherit;
+    resize: vertical;
+  }
+
+  #comments .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 12px;
+  }
+
+  /* A button that reads as a link, for small actions inside a line of text. */
+  #comments .text-button {
+    padding: 0;
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  #comments .text-button:hover {
+    color: var(--accent);
+  }
+
+  #comments .problem {
+    margin-top: 14px;
+    padding-left: 10px;
+    border-left: 3px solid var(--accent);
+  }
+</style>

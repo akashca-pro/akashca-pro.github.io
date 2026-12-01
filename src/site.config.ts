@@ -15,4 +15,23 @@ export const site = {
     linkedin: 'https://www.linkedin.com/in/akash-c-a-133524330',
   },
   postsPerPage: 10,
+  /** The comments section under each post. See "Comments" in the README. */
+  comments: {
+    /**
+     * The Firebase project that stores comments and handles Google sign-in. Copy the
+     * values from the Firebase console (Project settings, Your apps). They identify the
+     * project and are not secrets. While any of them is empty, posts show no comments.
+     */
+    firebase: {
+      apiKey: '',
+      authDomain: '',
+      projectId: '',
+      appId: '',
+    },
+    /**
+     * The Google account that is the blog's author: it can delete any comment, and its
+     * own comments are marked "author". firestore.rules must name the same address.
+     */
+    authorEmail: 'akashca656@gmail.com',
+  },
 };
